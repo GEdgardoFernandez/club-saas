@@ -1,0 +1,338 @@
+/* --- Contenedor de fondo (Fondo oscuro difuminado) --- */
+.overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(4px);
+  animation: fadeIn 0.2s ease-out;
+}
+
+/* --- Ventana Modal --- */
+.container {
+  background-color: #ffffff;
+  border-radius: 12px;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+  max-width: 440px;
+  width: 100%;
+  margin: 0 16px;
+  overflow: hidden;
+  border: 1px solid #e5e7eb;
+  transform: scale(1);
+  transition: transform 0.2s ease;
+}
+
+.header {
+  padding: 24px;
+  border-bottom: 1px solid #f3f4f6;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  background-color: #f9fafb;
+}
+
+.headerInfo h3 {
+  margin: 8px 0 2px 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #1f2937;
+}
+
+.headerInfo p {
+  margin: 0;
+  font-size: 0.75rem;
+  color: #6b7280;
+}
+
+/* --- Botón Cerrar (X) --- */
+.closeButton {
+  background: none;
+  border: none;
+  font-size: 1.1rem;
+  color: #9ca3af;
+  cursor: pointer;
+  padding: 8px;
+  border-radius: 8px;
+  transition: all 0.2s;
+  line-height: 1;
+}
+
+.closeButton:hover {
+  color: #4b5563;
+  background-color: #e5e7eb;
+}
+
+/* --- Cuerpo del Modal --- */
+.body {
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  max-height: 65vh;
+  overflow-y: auto;
+}
+
+/* --- Secciones internas --- */
+.sectionTitle {
+  margin: 0 0 8px 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #9ca3af;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.infoBox {
+  background-color: #f9fafb;
+  padding: 12px;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.infoBox p {
+  margin: 0;
+  font-size: 0.875rem;
+  color: #374151;
+}
+
+.infoBox span {
+  color: #6b7280;
+  font-weight: 500;
+}
+
+.fechaDestacada {
+  font-weight: 600 !important;
+  color: #111827 !important;
+}
+
+/* --- Grid de Aptos Médicos --- */
+.gridRequisitos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.badgeRequisito {
+  padding: 12px;
+  border-radius: 8px;
+  border: 1px solid;
+  text-align: center;
+}
+
+.badgeRequisito p {
+  margin: 0;
+}
+
+.reqTitulo {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: #6b7280;
+}
+
+.reqEstado {
+  font-size: 0.875rem;
+  font-weight: 700;
+  margin-top: 4px !important;
+}
+
+/* Colores dinámicos para requisitos */
+.reqValido {
+  background-color: #f0fdf4;
+  border-color: #bbf7d0;
+  color: #166534;
+}
+
+.reqPendiente {
+  background-color: #fef2f2;
+  border-color: #fecaca;
+  color: #991b1b;
+}
+
+/* --- Badges de Estado (Membresía) --- */
+.badgeEstado {
+  display: inline-block;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  border: 1px solid;
+}
+
+.estadoAlDia {
+  background-color: #f0fdf4;
+  color: #166534;
+  border-color: #bbf7d0;
+}
+
+.estadoVencido {
+  background-color: #fef2f2;
+  color: #991b1b;
+  border-color: #fecaca;
+}
+
+.estadoSuspendido {
+  background-color: #fffbeb;
+  color: #92400e;
+  border-color: #fde68a;
+}
+
+.estadoDefault {
+  background-color: #f3f4f6;
+  color: #374151;
+  border-color: #e5e7eb;
+}
+
+/* --- Pie del Modal --- */
+.footer {
+  padding: 16px 24px;
+  background-color: #f9fafb;
+  border-top: 1px solid #f3f4f6;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.closeBtnSecondary {
+  padding: 8px 16px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: #374151;
+  background-color: #ffffff;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.closeBtnSecondary:hover {
+  background-color: #f3f4f6;
+}
+
+/* --- Animaciones --- */
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* --- Nuevos estilos para la distribución con Foto de Perfil --- */
+.headerFlex {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.avatar {
+  width: 65px;
+  height: 65px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid #e5e7eb;
+  background-color: #f3f4f6;
+}
+
+.avatarPlaceholder {
+  width: 65px;
+  height: 65px;
+  border-radius: 50%;
+  background-color: #e5e7eb;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.8rem;
+  color: #9ca3af;
+  border: 2px solid #d1d5db;
+}
+
+.numeroSocioDestacado {
+  font-weight: 600;
+  color: #374151;
+  background-color: #e5e7eb;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 0.75rem;
+}
+
+/* ──────────────────────────────────────────────
+   📱 SECCIÓN RESPONSIVA (MEDIA QUERIES)
+   ────────────────────────────────────────────── */
+
+/* 📱 Celulares y Pantallas Pequeñas (Menores a 480px) */
+@media (max-width: 480px) {
+  .container {
+    margin: 0 10px; /* Reducimos el margen lateral para aprovechar la pantalla */
+    max-height: 92vh; /* Evita que el modal entero desborde el alto de la pantalla del celular */
+    display: flex;
+    flex-direction: column;
+  }
+
+  .header {
+    padding: 16px; /* Header un poco más compacto */
+    position: relative;
+  }
+
+  .headerFlex {
+    gap: 12px;
+    max-width: 85%; /* Deja espacio libre a la derecha para que el botón 'X' no pise el texto */
+  }
+
+  .avatar, .avatarPlaceholder {
+    width: 50px;  /* Fotos de perfil un poco más chicas en celular */
+    height: 50px;
+    font-size: 1.4rem;
+  }
+
+  .headerInfo h3 {
+    font-size: 1.1rem; /* Nombre del socio más adaptado */
+  }
+
+  .closeButton {
+    position: absolute;
+    top: 12px;
+    right: 12px; /* Posicionamiento absoluto para que no rompa el flex de la cabecera */
+  }
+
+  .body {
+    padding: 16px; /* Menos espacio muerto */
+    gap: 16px;
+    max-height: none; /* Dejamos que el flex del contenedor maneje el scroll */
+    flex: 1;
+    overflow-y: auto;
+  }
+
+  .gridRequisitos {
+    grid-template-columns: 1fr; /* 🚨 Los aptos médicos pasan a 1 sola columna vertical */
+    gap: 8px;
+  }
+
+  .badgeRequisito {
+    padding: 10px; /* Badges más compactos */
+    display: flex;
+    justify-content: space-between; /* Alineación horizontal limpia en móviles */
+    align-items: center;
+    text-align: left;
+  }
+
+  .reqEstado {
+    margin-top: 0 !important; /* Quita el margen superior del diseño de escritorio */
+    font-size: 0.8rem;
+  }
+
+  .footer {
+    padding: 12px 16px; /* Footer ajustado */
+  }
+
+  .closeBtnSecondary {
+    width: 100%; /* Botón de cerrar de abajo a pantalla completa para el touch */
+    padding: 12px;
+    text-align: center;
+  }
+}

@@ -1,0 +1,346 @@
+/* --- Overlay y Contenedor Principal --- */
+.overlay {
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(4px);
+}
+
+.container {
+  background-color: #ffffff;
+  border-radius: 12px;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+  max-width: 600px;
+  width: 100%;
+  margin: 0 16px;
+  overflow: hidden;
+  border: 1px solid #e5e7eb;
+}
+
+/* --- Cabecera --- */
+.header {
+  padding: 20px 24px;
+  border-bottom: 1px solid #f3f4f6;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background-color: #f9fafb;
+}
+
+.header h3 {
+  margin: 0;
+  font-size: 1.25rem;
+  color: #1f2937;
+}
+
+.sub {
+  margin: 4px 0 0 0;
+  font-size: 0.8rem;
+  color: #6b7280;
+}
+
+.closeButton {
+  background: none; border: none; font-size: 1.1rem;
+  color: #9ca3af; cursor: pointer; padding: 8px;
+  border-radius: 8px; transition: all 0.2s;
+}
+.closeButton:hover { background-color: #e5e7eb; color: #4b5563; }
+
+/* --- Cuerpo (Cambiado a 20px/24px para unificar tus dos declaraciones) --- */
+.body {
+  padding: 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 70vh;
+  overflow-y: auto;
+}
+
+/* --- Estructura del Formulario (Grillas) --- */
+.row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.clubYDisc {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 15px;
+  width: 100%;
+}
+
+/* --- Componentes de Formulario --- */
+.formGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.formGroup label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #4b5563;
+}
+
+.formGroup input, .formGroup select {
+  padding: 10px 12px;
+  border-radius: 6px;
+  border: 1px solid #d1d5db;
+  font-size: 0.9rem;
+  color: #1f2937;
+  background-color: #fff;
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+.formGroup select {
+  cursor: pointer;
+}
+
+.formGroup input:focus, .formGroup select:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.1);
+}
+
+/* --- Sección de Checkboxes (Aptos / Requisitos) --- */
+.requisitosSection {
+  margin-top: 8px;
+  border-top: 1px solid #f3f4f6;
+  padding-top: 16px;
+}
+
+.sectionTitle {
+  margin: 0 0 12px 0;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #9ca3af;
+  text-transform: uppercase;
+}
+
+.checkboxGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.checkboxLabel {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  font-size: 0.9rem;
+  color: #374151;
+}
+
+.checkboxLabel input {
+  width: 18px;
+  height: 18px;
+  cursor: pointer;
+}
+
+/* --- Módulo de Webcam / Captura de Foto --- */
+.webcamSection {
+  grid-column: span 2;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.webcamLabel {
+  font-size: 14px;
+  font-weight: 600;
+  color: #334155;
+}
+
+.webcamBox {
+  width: 100%;
+  background-color: #f8fafc;
+  border: 2px dashed #cbd5e1;
+  border-radius: 8px;
+  padding: 16px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 220px;
+  box-sizing: border-box;
+}
+
+.webcamWrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.webcamElement {
+  width: 200px;
+  height: 200px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 2px solid #0C3B6E;
+}
+
+.previewWrapper {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+
+.avatarPreview {
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 4px solid #16a34a;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+}
+
+.previewControls {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.successText {
+  color: #16a34a;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.neutralWrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.placeholderIcon {
+  font-size: 40px;
+  color: #94a3b8;
+}
+
+.btnStartCam, .btnCapture, .btnRecapture {
+  padding: 8px 16px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  border: none;
+  transition: all 0.2s;
+}
+
+.btnStartCam { background-color: #0C3B6E; color: white; }
+.btnCapture { background-color: #1e293b; color: white; }
+.btnRecapture { background-color: #ef4444; color: white; }
+
+/* --- Pie de Modal --- */
+.footer {
+  padding: 16px 24px;
+  background-color: #f9fafb;
+  border-top: 1px solid #f3f4f6;
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.btnCancel {
+  padding: 10px 18px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: #4b5563;
+  background-color: #ffffff;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.btnCancel:hover { background-color: #f3f4f6; }
+
+.btnSubmit {
+  padding: 10px 18px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: #ffffff;
+  background-color: #16a34a;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+.btnSubmit:hover { background-color: #15803d; }
+.btnSubmit:disabled { background-color: #9ca3af; cursor: not-allowed; }
+
+/* ──────────────────────────────────────────────
+   📱 SECCIÓN RESPONSIVA (MEDIA QUERIES)
+   ────────────────────────────────────────────── */
+
+@media (max-width: 540px) {
+  .container {
+    margin: 0 10px;
+    max-height: 95vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .header {
+    padding: 14px 16px;
+  }
+
+  .header h3 {
+    font-size: 1.1rem;
+  }
+
+  .body {
+    padding: 16px;
+    gap: 14px;
+    max-height: none; /* Dejamos el manejo de scroll al flex del contenedor */
+    flex: 1;
+    overflow-y: auto;
+  }
+
+  /* 🚨 Colapsamos todas las grillas de datos a una sola columna */
+  .row, .clubYDisc, .checkboxGrid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .formGroup input, .formGroup select {
+    padding: 12px;
+    font-size: 16px; /* Evita que el navegador clave zoom automático al hacer tap */
+  }
+
+  /* 📸 Ajustes adaptativos para la sección de Foto / Webcam */
+  .previewWrapper {
+    flex-direction: column; /* La foto capturada y sus botones se apilan verticalmente */
+    gap: 14px;
+    text-align: center;
+  }
+
+  .previewControls {
+    width: 100%;
+  }
+
+  .btnStartCam, .btnCapture, .btnRecapture {
+    width: 100%; /* Botones de la cámara cómodos para presionar en el celu */
+    padding: 12px;
+    font-size: 14px;
+  }
+
+  /* 🛠️ Ajuste de Footer */
+  .footer {
+    flex-direction: column-reverse; /* "Registrar Socio" queda arriba y "Cancelar" abajo */
+    gap: 8px;
+    padding: 12px 16px;
+  }
+
+  .btnCancel, .btnSubmit {
+    width: 100%;
+    padding: 12px;
+    text-align: center;
+    font-size: 15px;
+  }
+}

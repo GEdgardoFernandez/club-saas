@@ -1,0 +1,78 @@
+.searchWrapper {
+  position: relative;
+  width: 100%;
+  max-width: 420px; /* Tamaño ideal según tu mockup */
+  display: flex;
+  align-items: center;
+}
+
+.searchInput {
+  width: 100%;
+  padding: 12px 25px;
+  padding-right: 45px; /* Espacio para que el texto no pise la lupa */
+  border-radius: 25px; /* Formato cápsula perfecta */
+  border: none;
+  background: linear-gradient(135deg, #bce6ff 0%, #a4daf5 100%); /* El degradado celeste suave */
+  color: #2b4c61; /* Color de letra oscuro contrastante */
+  font-size: 16px;
+  font-weight: 700; /* Letra gruesa como en la imagen */
+  text-align: center; /* Texto centrado */
+  box-shadow: 0 4px 15px rgba(164, 218, 245, 0.4);
+  outline: none;
+  transition: all 0.3s ease;
+}
+
+.searchInput::placeholder {
+  color: #3e6b88;
+  opacity: 0.8;
+  font-weight: 700;
+}
+
+.searchInput:focus {
+  box-shadow: 0 4px 20px rgba(0, 252, 212, 0.3); /* Destello turquesa al hacer foco */
+  background: linear-gradient(135deg, #cbefff 0%, #b2e3fc 100%);
+}
+
+/* 🔍 ÍCONO DE LA LUPA */
+.searchIcon {
+  position: absolute;
+  right: 20px;
+  color: #3e6b88;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.searchIcon svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 2.5;
+}
+
+/* ──────────────────────────────────────────────
+   📱 SECCIÓN RESPONSIVA (MEDIA QUERIES)
+   ────────────────────────────────────────────── */
+
+/* 📱 Celulares (Pantallas menores a 480px) */
+@media (max-width: 480px) {
+  .searchWrapper {
+    max-width: 100%; /* Deja que use todo el ancho de la tarjeta o pantalla donde esté suelto */
+  }
+
+  .searchInput {
+    padding: 10px 15px;
+    padding-right: 38px; /* Espacio ajustado para la lupa en pantallas chicas */
+    font-size: 15px;      /* Compactamos levemente el texto */
+    border-radius: 20px;  /* Redondeado proporcional al nuevo tamaño */
+  }
+
+  .searchIcon {
+    right: 15px; /* Acercamos la lupa un toque al borde para dar más espacio al texto */
+  }
+
+  .searchIcon svg {
+    width: 16px; /* Lupa un pelín más chica para que acompañe el diseño móvil */
+    height: 16px;
+  }
+}

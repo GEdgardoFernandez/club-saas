@@ -1,0 +1,18 @@
+.content {
+  display: flex;
+  flex-direction: row;
+  min-height: 100vh; /* Asegura que cubra todo el alto de la pantalla */
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* ──────────────────────────────────────────────
+   📱 SECCIÓN RESPONSIVA (MEDIA QUERIES)
+   ────────────────────────────────────────────── */
+
+/* 📱 Celulares y Tablets (Pantallas menores a 768px) */
+@media (max-width: 768px) {
+  .content {
+    flex-direction: column; /* 🚨 Clave: Apila la barra de navegación y el contenido verticalmente */
+  }
+}

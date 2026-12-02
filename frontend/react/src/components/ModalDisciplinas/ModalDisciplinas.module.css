@@ -1,0 +1,218 @@
+.overlay {
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(4px);
+}
+
+.container {
+  background-color: #ffffff;
+  border-radius: 12px;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+  max-width: 700px;
+  width: 100%;
+  margin: 0 16px;
+  overflow: hidden;
+  border: 1px solid #e5e7eb;
+}
+
+.header {
+  padding: 20px 24px;
+  border-bottom: 1px solid #f3f4f6;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background-color: #f9fafb;
+}
+
+.header h3 {
+  margin: 0;
+  font-size: 1.25rem;
+  color: #1f2937;
+}
+
+.sub {
+  margin: 4px 0 0 0;
+  font-size: 0.8rem;
+  color: #6b7280;
+}
+
+.closeButton {
+  background: none; border: none; font-size: 1.1rem;
+  color: #9ca3af; cursor: pointer; padding: 8px;
+  border-radius: 8px; transition: all 0.2s;
+}
+
+.closeButton:hover { background-color: #e5e7eb; color: #4b5563; }
+
+.body {
+  padding: 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 70vh;
+  overflow-y: auto;
+}
+
+.tabla {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.tabla th {
+  text-align: left;
+  padding: 10px 12px;
+  border-bottom: 2px solid #f3f4f6;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #9ca3af;
+  text-transform: uppercase;
+}
+
+.tabla td {
+  padding: 10px 12px;
+  border-bottom: 1px solid #f3f4f6;
+  color: #1f2937;
+}
+
+.inputGroup {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  padding: 6px 10px;
+  width: fit-content;
+  transition: border-color 0.2s;
+}
+
+.inputGroup:focus-within {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.1);
+}
+
+.inputGroup span {
+  color: #6b7280;
+  font-size: 0.9rem;
+}
+
+.inputMonto {
+  border: none;
+  outline: none;
+  width: 90px;
+  font-size: 0.9rem;
+  color: #1f2937;
+  background-color: #ffffff;
+}
+
+.footer {
+  padding: 16px 24px;
+  background-color: #f9fafb;
+  border-top: 1px solid #f3f4f6;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.btnCerrar {
+  padding: 10px 18px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: #4b5563;
+  background-color: #ffffff;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.btnCerrar:hover { background-color: #f3f4f6; }
+
+.btnGuardar {
+  padding: 6px 14px;
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: #ffffff;
+  background-color: #16a34a;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.btnGuardar:hover { background-color: #15803d; }
+.btnGuardar:disabled { background-color: #9ca3af; cursor: not-allowed; }
+
+/* ──────────────────────────────────────────────
+   📱 SECCIÓN RESPONSIVA (MEDIA QUERIES)
+   ────────────────────────────────────────────── */
+
+/* 📱 Celulares y Pantallas Chicas (Menores a 600px) */
+@media (max-width: 600px) {
+  .container {
+    margin: 0 10px;    /* Evita que toque las paredes del celular */
+    max-height: 94vh;  /* Ajustamos la altura para que entre cómodo en pantallas cortas */
+    display: flex;
+    flex-direction: column;
+  }
+
+  .header {
+    padding: 16px;    /* Reducimos relleno */
+  }
+
+  .header h3 {
+    font-size: 1.1rem; /* Título adaptado */
+  }
+
+  .body {
+    padding: 16px;
+    gap: 10px;
+    max-height: none;  /* El scroll lo domina el flexbox principal */
+    flex: 1;
+    overflow-y: auto;
+    
+    /* 🚨 Clave: Hacemos que el cuerpo sea el contenedor con scroll horizontal 
+       para la tabla interna, protegiendo la estructura del modal */
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch; 
+    box-sizing: border-box;
+  }
+
+  .tabla {
+    min-width: 500px;  /* Forzamos a que la tabla mantenga un ancho mínimo legible al scrollear de lado */
+  }
+
+  .tabla th, .tabla td {
+    padding: 10px 8px; /* Compactamos un toque los espacios entre celdas */
+    font-size: 13px;
+  }
+
+  .inputGroup {
+    padding: 10px 12px; /* Más alto el contenedor del input para meter el dedo fácil */
+  }
+
+  .inputMonto {
+    font-size: 16px;    /* 🚨 Evita que navegadores móviles pinchen la pantalla con un zoom automático */
+    width: 80px;
+  }
+
+  .btnGuardar {
+    padding: 10px 14px; /* Botón de la fila más grande y cómodo de presionar */
+    font-size: 13px;
+  }
+
+  .footer {
+    padding: 12px 16px;
+  }
+
+  .btnCerrar {
+    width: 100%;       /* Botón de cerrar del pie a ancho completo */
+    padding: 12px;
+    text-align: center;
+    font-size: 15px;
+  }
+}

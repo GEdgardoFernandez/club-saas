@@ -1,0 +1,91 @@
+.container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 20px;
+    background-color: #f4f7f6;
+}
+
+.card {
+    background: white;
+    padding: 2rem;
+    border-radius: 12px;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    width: 100%;
+    max-width: 400px;
+    text-align: center;
+}
+
+.title {
+    color: #333;
+    margin-bottom: 1.5rem;
+}
+
+.input {
+    width: 100%;
+    padding: 12px;
+    margin-bottom: 1rem;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    box-sizing: border-box; /* Importante para que el padding no desborde */
+    font-size: 16px;
+}
+
+.button {
+    width: 100%;
+    padding: 12px;
+    background-color: #28a745;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: background-color 0.3s ease;
+}
+
+.button:hover {
+    background-color: #218838;
+}
+
+.button:disabled {
+    background-color: #ccc;
+    cursor: not-allowed;
+}
+
+/* ──────────────────────────────────────────────
+   📱 SECCIÓN RESPONSIVA (MEDIA QUERIES)
+   ────────────────────────────────────────────── */
+
+/* 📱 Celulares y pantallas chicas (Menores a 480px) */
+@media (max-width: 480px) {
+    .container {
+        padding: 12px; /* Reducimos el margen externo para aprovechar el ancho */
+        justify-content: flex-start; /* En celulares conviene que empiece arriba por si salta el teclado virtual */
+        margin-top: 40px;
+    }
+
+    .card {
+        padding: 1.5rem 1.2rem; /* Achicamos el padding interno para que no quede un cuadrado mini */
+        border-radius: 10px;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08); /* Suavizamos la sombra en pantallas chicas */
+    }
+
+    .title {
+        font-size: 20px; /* Título más compacto */
+        margin-bottom: 1.2rem;
+    }
+
+    .input {
+        padding: 14px 12px; /* Un pelín más alto el input para que sea más fácil de tocar */
+        font-size: 16px;    /* 🚨 Mantenemos en 16px para evitar el zoom molesto en navegadores móviles */
+        margin-bottom: 0.8rem;
+    }
+
+    .button {
+        padding: 14px; /* Botón más grande y cómodo para presionar con el dedo */
+        font-size: 15px;
+    }
+}

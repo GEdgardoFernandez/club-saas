@@ -1,0 +1,55 @@
+.overlay {
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0,0,0,0.5);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 2000; /* Aseguramos que tape todo como los demás modales */
+  backdrop-filter: blur(4px); /* Mantenemos la coherencia visual con blur */
+}
+
+.modal {
+  background: white;
+  padding: 20px;
+  border-radius: 8px;
+  width: 400px;
+  max-width: 100%; /* Evita desbordes antes de la media query */
+  box-sizing: border-box;
+}
+
+.buttons {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 20px;
+  gap: 10px; /* Evita que los botones se peguen si el contenido crece */
+}
+
+/* ──────────────────────────────────────────────
+   📱 SECCIÓN RESPONSIVA (MEDIA QUERIES)
+   ────────────────────────────────────────────── */
+
+/* 📱 Celulares y Pantallas Chicas (Menores a 440px) */
+@media (max-width: 440px) {
+  .modal {
+    width: 100%;       /* Toma todo el ancho disponible */
+    margin: 0 16px;    /* Deja una luz limpia a los costados del celu */
+    padding: 20px 16px; /* Ajustamos levemente el colchón interno */
+  }
+
+  .buttons {
+    flex-direction: column-reverse; /* El botón de guardar/crear arriba y cancelar abajo */
+    gap: 10px;                     /* Separación vertical cómoda para los dedos */
+    margin-top: 24px;
+  }
+
+  /* 💡 Tip: Si usás etiquetas genéricas de botón adentro de .buttons, 
+     esto los va a acomodar automáticamente a pantalla completa */
+  .buttons button,
+  .buttons :global(.btn) { 
+    width: 100%;
+    padding: 12px;
+    text-align: center;
+    font-size: 15px;
+  }
+}

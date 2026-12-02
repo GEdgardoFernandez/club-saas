@@ -1,0 +1,174 @@
+.contenedorTabla {
+  background-color: #ffffff;
+  padding: 30px;
+  border-radius: 12px;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+}
+
+.titulo {
+  margin: 0 0 25px 0;
+  font-size: 20px;
+  font-weight: bold;
+  color: #1e293b;
+}
+
+.tabla {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.encabezado {
+  border-bottom: 2px solid #f1f5f9;
+  color: #94a3b8;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.encabezado th {
+  padding-bottom: 15px;
+}
+
+.fila {
+  border-bottom: 1px solid #f1f5f9;
+  font-size: 14px;
+  color: #334155;
+}
+
+.fila td {
+  padding: 18px 0;
+}
+
+.nombre {
+  font-weight: 600;
+  color: #1e293b;
+}
+
+.colAccion {
+  text-align: center;
+}
+
+.btnModificar {
+  border: none;
+  padding: 6px 16px;
+  border-radius: 4px;
+  font-weight: bold;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.btnAlDia {
+  background-color: #ccfbf1;
+  color: #0d9488;
+}
+
+.btnAlDia:hover {
+  background-color: #99f6e4;
+}
+
+.btnVencido {
+  background-color: #fee2e2;
+  color: #e11d48;
+}
+
+.btnVencido:hover {
+  background-color: #fecaca;
+}
+
+.sinDatos {
+  text-align: center;
+  color: #94a3b8;
+  margin-top: 20px;
+}
+
+/* ──────────────────────────────────────────────
+   📱 SECCIÓN RESPONSIVA (MEDIA QUERIES)
+   ────────────────────────────────────────────── */
+
+/* 📱 Celulares y Tablets (Pantallas menores a 768px) */
+@media (max-width: 768px) {
+  .contenedorTabla {
+    padding: 16px; /* Achicamos el margen interno para ganar espacio útil */
+    border-radius: 8px;
+    
+    /* 🚨 Esto es magia pura: fuerza a que si la tabla supera el ancho del celu,
+       permita scrollear de costado cómodamente sin romper el layout del dashboard */
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch; /* Scroll suave en iOS */
+  }
+
+  .titulo {
+    font-size: 18px; /* Título un poco más discreto */
+    margin-bottom: 16px;
+  }
+
+  .tabla {
+    /* Le damos un ancho mínimo a la tabla en celular para asegurar 
+       que las columnas no se colapsen ni se encimen */
+    min-width: 600px; 
+  }
+
+  .encabezado {
+    font-size: 13px;
+  }
+
+  .encabezado th {
+    padding-bottom: 10px;
+  }
+
+  .fila {
+    font-size: 13px; /* Achicamos levemente la fuente general de la fila */
+  }
+
+  .fila td {
+    padding: 12px 4px; /* Hacemos las filas más compactas verticalmente */
+  }
+
+  .btnModificar {
+    padding: 8px 12px; /* Botones más cuadrados y altos, ideales para el touch del dedo */
+    font-size: 12px;
+  }
+}
+
+/* ══════════════════════════════════════════════════════
+  
+   ══════════════════════════════════════════════════════ */
+
+.clubBadge {
+  display: inline-block;
+  background: #ecfeff;
+  color: #0e7490;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.accionesCelda {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.btnEliminarFila {
+  background: #fef2f2;
+  color: #dc2626;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  width: 34px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 0.95rem;
+  transition: all 0.15s ease;
+}
+
+.btnEliminarFila:hover {
+  background: #fee2e2;
+  border-color: #f87171;
+}

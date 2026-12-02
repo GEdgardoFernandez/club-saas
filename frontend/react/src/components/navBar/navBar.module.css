@@ -1,0 +1,102 @@
+.header {
+  background-color: #222222; /* El gris oscuro exacto del fondo */
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 60px;
+  height: 80px; /* Altura ideal para que respire como en la foto */
+  box-sizing: border-box;
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  border-bottom: 1px solid #1a1a1a;
+}
+
+.brand {
+  color: #00fcd4; /* Ese cian/turquesa eléctrico que resalta de una */
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  user-select: none;
+}
+
+.nav {
+  display: flex;
+  gap: 40px; /* Separación generosa entre opciones */
+}
+
+.navLink {
+  color: #ffffff;
+  text-decoration: none;
+  font-size: 20px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 0.2s ease, transform 0.1s ease;
+}
+
+/* Efecto hover sutil para mejorar la experiencia de usuario */
+.navLink:hover {
+  color: #00fcd4;
+  transform: translateY(-1px);
+}
+
+.active {
+  color: #ff0000; /* El rojo vivo para la sección activa */
+  font-weight: 700;
+}
+
+/* ──────────────────────────────────────────────
+   📱 SECCIÓN RESPONSIVA (MEDIA QUERIES)
+   ────────────────────────────────────────────── */
+
+/* 📑 Tablets y Notebooks chicas (Pantallas menores a 900px) */
+@media (max-width: 900px) {
+  .header {
+    padding: 0 24px; /* Bajamos el padding exagerado de los costados */
+    height: 70px;    /* Un toque más baja para ganar pantalla */
+  }
+
+  .brand {
+    font-size: 24px; /* Un pelo más chica */
+  }
+
+  .nav {
+    gap: 20px;       /* Reducimos el espacio entre links a la mitad */
+  }
+
+  .navLink {
+    font-size: 16px; /* Ajustamos tipografía */
+  }
+}
+
+/* 📱 Celulares (Pantallas menores a 600px) */
+@media (max-width: 600px) {
+  .header {
+    flex-direction: column; /* Apilamos la marca arriba y el menú abajo */
+    height: auto;           /* Altura dinámica para que entren las dos líneas */
+    padding: 12px 16px;
+    gap: 10px;
+  }
+
+  .brand {
+    font-size: 22px;
+    text-align: center;
+  }
+
+  .nav {
+    width: 100%;
+    justify-content: center; /* Centramos los links en el celu */
+    gap: 16px;              /* Espaciado óptimo para tocar con el dedo */
+    overflow-x: auto;       /* Si agregás más módulos a futuro, van a scrollear de costado sin romperse */
+    padding-bottom: 4px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .navLink {
+    font-size: 15px;        /* Tamaño ideal para celulares */
+    padding: 6px 4px;       /* Área de toque un toque más alta */
+    white-space: nowrap;    /* Evita que una opción larga salte de línea */
+  }
+  
+  .navLink:hover {
+    transform: none;        /* Cancelamos el translateY en celular ya que no hay puntero */
+  }
+}

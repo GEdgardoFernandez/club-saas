@@ -1,0 +1,274 @@
+.contenedor {
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 0 1rem 3rem;
+}
+
+/* ── Selector de club ── */
+.selector {
+  display: flex;
+  gap: 0.4rem;
+  background: #eef2f6;
+  padding: 0.35rem;
+  border-radius: 12px;
+  width: fit-content;
+  margin: 0 auto 2rem;
+}
+
+.tab {
+  border: none;
+  background: transparent;
+  padding: 0.55rem 1.4rem;
+  border-radius: 9px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #64748b;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.tab:hover { color: #0f172a; }
+
+.tabActivo {
+  background: #0f172a;
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.25);
+}
+
+.selectorMesWrapper {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 1.5rem;
+}
+
+/* ── Grid de tarjetas KPI ── */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 1rem;
+  margin-bottom: 2rem;
+}
+
+.card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-left: 4px solid #cbd5e1;
+  border-radius: 14px;
+  padding: 1.25rem 1.4rem;
+}
+
+.card.exito { border-left-color: #16a34a; }
+.card.advertencia { border-left-color: #d97706; }
+.card.peligro { border-left-color: #dc2626; }
+
+.card.destacado {
+  background: #0f172a;
+  border: 1px solid #0f172a;
+  border-left: 4px solid #14b8a6;
+  color: #ffffff;
+}
+
+.card.destacado .label { color: #94a3b8; }
+
+.label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #64748b;
+  margin: 0 0 0.5rem;
+}
+
+.valor {
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1;
+  margin: 0;
+}
+
+/* ── Bloque de detalle por disciplina ── */
+.bloqueDetalle {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  padding: 1.5rem;
+}
+
+.encabezadoDetalle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.titulo {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: #0f172a;
+  margin: 0;
+}
+
+.selectMes {
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #0f172a;
+  font-size: 0.85rem;
+  font-weight: 600;
+  padding: 0.5rem 0.8rem;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.cargandoTexto, .errorTexto {
+  font-size: 0.9rem;
+  color: #64748b;
+  padding: 1rem 0;
+  text-align: center;
+}
+
+.errorTexto { color: #dc2626; }
+
+.totalGeneralBanda {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #f0fdfa;
+  border: 1px solid #99f6e4;
+  border-radius: 10px;
+  padding: 0.75rem 1rem;
+  margin-bottom: 1.25rem;
+  font-size: 0.9rem;
+  color: #0f766e;
+}
+
+.totalGeneralBanda strong {
+  font-size: 1.15rem;
+}
+
+/* ── Lista de disciplinas (acordeón) ── */
+.listaDisciplinas {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.itemDisciplina {
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.cabeceraDisciplina {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  background: #f8fafc;
+  border: none;
+  padding: 0.85rem 1rem;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.15s ease;
+}
+
+.cabeceraDisciplina:hover {
+  background: #f1f5f9;
+}
+
+.flecha {
+  color: #64748b;
+  font-size: 0.8rem;
+  width: 12px;
+}
+
+.nombreDisciplina {
+  flex: 1;
+  font-weight: 700;
+  color: #0f172a;
+  font-size: 0.95rem;
+}
+
+.totalDisciplina {
+  font-weight: 700;
+  color: #0d9488;
+  font-size: 0.95rem;
+}
+
+/* ── Tabla de categorías dentro de cada disciplina ── */
+.tablaCategorias {
+  padding: 0.5rem 1rem 1rem;
+  border-top: 1px solid #f1f5f9;
+}
+
+.filaEncabezadoCategoria {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr 1fr;
+  gap: 0.5rem;
+  padding: 0.6rem 0.4rem 0.4rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: #94a3b8;
+}
+
+.filaCategoria {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr 1fr;
+  gap: 0.5rem;
+  padding: 0.5rem 0.4rem;
+  font-size: 0.85rem;
+  color: #334155;
+  border-top: 1px solid #f8fafc;
+}
+
+.etiquetaCategoria {
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.totalCategoria {
+  font-weight: 700;
+  color: #0d9488;
+}
+
+/* ── Placeholder: Entradas por partidos ── */
+.cabeceraProximamente {
+  background: #fafafa;
+  opacity: 0.85;
+}
+
+.chipProximamente {
+  background: #fef3c7;
+  color: #b45309;
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 0.25rem 0.6rem;
+  border-radius: 999px;
+}
+
+.avisoProximamente {
+  padding: 0.9rem 1rem;
+  font-size: 0.85rem;
+  color: #64748b;
+  border-top: 1px solid #f1f5f9;
+  font-style: italic;
+}
+
+/* ── Responsive ── */
+@media (max-width: 640px) {
+  .filaEncabezadoCategoria { display: none; }
+
+  .filaCategoria {
+    grid-template-columns: 1fr;
+    gap: 0.2rem;
+    padding: 0.75rem 0.4rem;
+  }
+
+  .filaCategoria span:not(.etiquetaCategoria)::before {
+    content: attr(data-label);
+  }
+}

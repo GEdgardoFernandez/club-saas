@@ -1,0 +1,220 @@
+.pantalla {
+  min-height: 100vh;
+  background-image: url('../../assets/codeba.png');
+  background-size: cover;
+  background-position: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  padding: 20px;
+  box-sizing: border-box;
+}
+
+.titulo {
+  font-size: 28px;
+  margin-bottom: 40px;
+  text-align: center;
+}
+
+.contenedorPad {
+  width: 100%;
+  max-width: 360px;
+}
+
+.display {
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 16px;
+  padding: 24px;
+  text-align: center;
+  font-size: 32px;
+  font-weight: 700;
+  letter-spacing: 4px;
+  margin-bottom: 20px;
+  min-height: 80px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  backdrop-filter: blur(4px); /* Coherencia con el resto de tus modales */
+}
+
+.pad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.tecla {
+  background: rgba(255, 255, 255, 0.15);
+  color: white;
+  border: none;
+  border-radius: 12px;
+  font-size: 28px;
+  font-weight: 600;
+  padding: 24px 0;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.1s ease;
+}
+
+.tecla:active {
+  background: #3d5675;
+}
+
+.teclaBorrar {
+  background: rgba(255, 0, 0, 0.15);
+  color: white;
+  border: none;
+  border-radius: 12px;
+  font-size: 22px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.teclaVerificar {
+  background: #1e8449;
+  color: white;
+  border: none;
+  border-radius: 12px;
+  font-size: 22px;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.teclaVerificar:disabled {
+  background: #555;
+  cursor: not-allowed;
+}
+
+/* --- Pantalla Completa de Estados (Acceso Concedido/Denegado) --- */
+.resultado {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: 24px;
+  padding: 60px 40px;
+  width: 100%;
+  max-width: 500px;
+  text-align: center;
+  box-sizing: border-box;
+  animation: scaleUp 0.2s ease-out;
+}
+
+@keyframes scaleUp {
+  from { transform: scale(0.95); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+.icono {
+  font-size: 80px;
+  margin-bottom: 20px;
+  font-weight: 900;
+}
+
+.mensajeGrande {
+  font-size: 36px;
+  font-weight: 700;
+  margin-bottom: 12px;
+}
+
+.mensajeChico {
+  font-size: 18px;
+  opacity: 0.9;
+}
+
+.permitido {
+  background: #1e8449;
+}
+
+.advertencia {
+  background: #d4ac0d;
+}
+
+.denegado {
+  background: #c0392b;
+}
+
+/* ──────────────────────────────────────────────
+   📱 SECCIÓN RESPONSIVA (MEDIA QUERIES)
+   ────────────────────────────────────────────── */
+
+/* 📱 Optimización para Celulares Cortos o Pantallas Chicas */
+@media (max-width: 440px) {
+  .pantalla {
+    padding: 12px;
+    justify-content: flex-start; /* Evita que se amontone en el centro si la pantalla es muy petisa */
+    padding-top: 30px;
+  }
+
+  .titulo {
+    font-size: 22px;      /* Título más compacto */
+    margin-bottom: 24px;  /* Reducimos espacio muerto superior */
+  }
+
+  .contenedorPad {
+    max-width: 100%;      /* El teclado estira limpio al ancho de pantalla */
+  }
+
+  .display {
+    padding: 16px;
+    font-size: 28px;
+    min-height: 64px;
+    margin-bottom: 14px;
+  }
+
+  .pad {
+    gap: 8px;             /* Compactamos un toque los canales divisorios */
+  }
+
+  .tecla {
+    padding: 16px 0;      /* 🚨 Clave: Altura súper optimizada para que entre en cualquier celular sin scroll */
+    font-size: 24px;
+    border-radius: 10px;
+  }
+
+  .teclaBorrar, .teclaVerificar {
+    font-size: 18px;      /* Escalamos las fuentes de las teclas de acción */
+  }
+
+  /* Vista de alerta adaptada */
+  .resultado {
+    padding: 40px 20px;   /* Evitamos que empuje textos afuera */
+    max-height: 90vh;
+  }
+
+  .icono {
+    font-size: 60px;
+    margin-bottom: 14px;
+  }
+
+  .mensajeGrande {
+    font-size: 28px;
+  }
+
+  .mensajeChico {
+    font-size: 16px;
+  }
+}
+
+/* 📱 Prevención extra para celulares ultra-chicos o modo horizontal (Landscape) */
+@media (max-height: 580px) {
+  .titulo {
+    display: none;        /* Ocultamos el título si la pantalla es enana de alto para salvar la visual */
+  }
+  .display {
+    margin-bottom: 8px;
+  }
+  .tecla {
+    padding: 10px 0;
+  }
+}

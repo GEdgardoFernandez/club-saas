@@ -1,0 +1,133 @@
+.overlay {
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background-color: rgba(15, 23, 42, 0.6); /* Backdrop oscuro moderno */
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2000; /* Por encima de la navbar */
+  animation: fadeIn 0.2s ease-out;
+}
+
+.modalContainer {
+  background: #ffffff;
+  padding: 28px;
+  border-radius: 14px;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+  width: 100%;
+  max-width: 500px;
+  animation: scaleUp 0.2s ease-out;
+}
+
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes scaleUp { from { transform: scale(0.95); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+.modalHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  border-bottom: 1px solid #e2e8f0;
+  padding-bottom: 14px;
+  margin-bottom: 20px;
+}
+
+.modalHeader h3 { margin: 0 0 4px 0; color: #1e293b; font-size: 18px; }
+.modalHeader p { margin: 0; color: #64748b; font-size: 13px; }
+
+.btnCloseTop {
+  background: none; border: none; font-size: 18px; color: #94a3b8; cursor: pointer; transition: color 0.2s;
+}
+.btnCloseTop:hover { color: #475569; }
+
+.userForm { display: flex; flex-direction: column; gap: 16px; }
+.formGroup { display: flex; flex-direction: column; gap: 4px; }
+.formGroup label { font-size: 13px; font-weight: 600; color: #475569; }
+
+.userForm input[type="text"],
+.userForm input[type="email"],
+.userForm input[type="password"],
+.userForm select {
+  padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 14px; color: #1e293b;
+}
+.userForm input:focus, .userForm select:focus {
+  outline: none; border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+}
+
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.readOnlyInput { background-color: #f8fafc; color: #64748b; border-style: dashed !important; cursor: not-allowed; }
+
+/* SWITCH */
+.checkboxGroup {
+  display: flex; align-items: center; gap: 12px; background-color: #f8fafc; padding: 10px; border-radius: 6px; border: 1px solid #e2e8f0;
+}
+.switchLabel { position: relative; display: inline-block; width: 40px; height: 22px; }
+.switchLabel input { opacity: 0; width: 0; height: 0; }
+.slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #cbd5e1; transition: .2s; border-radius: 22px; }
+.slider:before { position: absolute; content: ""; height: 16px; width: 16px; left: 3px; bottom: 3px; background-color: white; transition: .2s; border-radius: 50%; }
+.switchLabel input:checked + .slider { background-color: #10b981; }
+.switchLabel input:checked + .slider:before { transform: translateX(18px); }
+.checkboxText { font-size: 13px; font-weight: 500; color: #334155; }
+
+/* FOOTER */
+.modalFooter {
+  display: flex; justify-content: flex-end; gap: 12px; margin-top: 12px; border-top: 1px solid #e2e8f0; padding-top: 14px;
+}
+.btnCancel { background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-weight: 500; }
+.btnCancel:hover { background: #e2e8f0; }
+.btnSubmit { background: #2563eb; color: white; border: none; padding: 8px 20px; border-radius: 6px; cursor: pointer; font-weight: 600; }
+.btnSubmit:hover { background: #1d4ed8; }
+.btnSubmit:disabled { background: #94a3b8; cursor: not-allowed; }
+
+/* ──────────────────────────────────────────────
+   📱 SECCIÓN RESPONSIVA (MEDIA QUERIES)
+   ────────────────────────────────────────────── */
+
+/* 📱 Ajustes para Celulares (Pantallas menores a 520px) */
+@media (max-width: 520px) {
+  .modalContainer {
+    padding: 20px 16px; /* Achicamos los márgenes internos */
+    margin: 0 12px;     /* Evita que se pegue a las paredes de la pantalla */
+    max-height: 95vh;   /* Control por si el celular es muy petiso */
+    overflow-y: auto;   /* Permite scroll si el teclado virtual tapa inputs */
+  }
+
+  .modalHeader {
+    margin-bottom: 16px;
+    padding-bottom: 10px;
+  }
+
+  .modalHeader h3 {
+    font-size: 16px; /* Letra de cabecera más balanceada */
+  }
+
+  .userForm {
+    gap: 12px; /* Espaciado más compacto entre grupos */
+  }
+
+  .userForm input[type="text"],
+  .userForm input[type="email"],
+  .userForm input[type="password"],
+  .userForm select {
+    padding: 12px;   /* Un toque más altos los campos para touch cómodo */
+    font-size: 16px; /* Evita que los navegadores móviles fuercen zoom al hacer foco */
+  }
+
+  .row {
+    grid-template-columns: 1fr; /* 🚨 Rompe la rejilla a una sola columna para que no se aplasten */
+    gap: 12px;
+  }
+
+  .modalFooter {
+    flex-direction: column-reverse; /* El botón primario queda arriba y el de cancelar abajo */
+    gap: 8px;
+    padding-top: 12px;
+  }
+
+  .btnCancel, .btnSubmit {
+    width: 100%;    /* Botones a pantalla completa para facilitar la pulsación */
+    padding: 12px;
+    text-align: center;
+    font-size: 15px;
+  }
+}
