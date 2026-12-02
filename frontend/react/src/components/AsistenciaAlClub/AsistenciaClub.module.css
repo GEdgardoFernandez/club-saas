@@ -1,91 +1,201 @@
 .container {
+    --club-bg: #f1f5f9;
+    --club-primary: #16a34a;
+    --club-primary-hover: #15803d;
+    --club-secondary: #0f172a;
+
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     min-height: 100vh;
-    padding: 20px;
-    background-color: #f4f7f6;
+    padding: 24px;
+    background: radial-gradient(circle at top, color-mix(in srgb, var(--club-primary) 10%, var(--club-bg)), var(--club-bg));
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
 
 .card {
-    background: white;
-    padding: 2rem;
-    border-radius: 12px;
-    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    position: relative;
+    overflow: hidden;
+    background: #ffffff;
+    padding: 2.25rem 2rem;
+    border-radius: 18px;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    box-shadow: 0 18px 40px -15px rgba(15, 23, 42, 0.16);
     width: 100%;
-    max-width: 400px;
+    max-width: 420px;
     text-align: center;
 }
 
-.title {
-    color: #333;
+.accentBar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 5px;
+    background: linear-gradient(90deg, var(--club-primary), var(--club-secondary));
+}
+
+.header {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
     margin-bottom: 1.5rem;
+}
+
+.logoImg {
+    width: 72px;
+    height: 72px;
+    object-fit: contain;
+    border-radius: 14px;
+    padding: 6px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    margin-bottom: 0.75rem;
+}
+
+.logoFallback {
+    width: 64px;
+    height: 64px;
+    border-radius: 16px;
+    background-color: var(--club-secondary);
+    color: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 1.25rem;
+    letter-spacing: 0.04em;
+    margin-bottom: 0.75rem;
+}
+
+.clubBadge {
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--club-primary);
+    background-color: color-mix(in srgb, var(--club-primary) 12%, transparent);
+    padding: 0.25rem 0.65rem;
+    border-radius: 999px;
+    margin-bottom: 0.5rem;
+}
+
+.title {
+    color: var(--club-secondary);
+    font-size: 1.5rem;
+    font-weight: 700;
+    margin: 0 0 0.35rem;
+}
+
+.subtitle {
+    color: #64748b;
+    font-size: 0.925rem;
+    margin: 0;
+}
+
+.form {
+    display: flex;
+    flex-direction: column;
+    text-align: left;
+}
+
+.label {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--club-secondary);
+    margin-bottom: 0.45rem;
 }
 
 .input {
     width: 100%;
-    padding: 12px;
+    padding: 13px 14px;
     margin-bottom: 1rem;
-    border: 1px solid #ddd;
-    border-radius: 8px;
-    box-sizing: border-box; /* Importante para que el padding no desborde */
+    border: 1.5px solid #cbd5e1;
+    border-radius: 10px;
+    box-sizing: border-box;
     font-size: 16px;
+    color: #0f172a;
+    background-color: #ffffff;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.input:focus {
+    outline: none;
+    border-color: var(--club-primary);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--club-primary) 18%, transparent);
 }
 
 .button {
     width: 100%;
-    padding: 12px;
-    background-color: #28a745;
-    color: white;
+    padding: 13px 16px;
+    background-color: var(--club-primary);
+    color: #ffffff;
     border: none;
-    border-radius: 8px;
-    font-size: 16px;
-    font-weight: bold;
+    border-radius: 10px;
+    font-size: 15px;
+    font-weight: 600;
     cursor: pointer;
-    transition: background-color 0.3s ease;
+    transition: background-color 0.2s ease, transform 0.1s ease;
 }
 
-.button:hover {
-    background-color: #218838;
+.button:hover:not(:disabled) {
+    background-color: var(--club-primary-hover);
+}
+
+.button:active:not(:disabled) {
+    transform: translateY(1px);
 }
 
 .button:disabled {
-    background-color: #ccc;
+    background-color: #94a3b8;
     cursor: not-allowed;
 }
 
-/* ──────────────────────────────────────────────
-   📱 SECCIÓN RESPONSIVA (MEDIA QUERIES)
-   ────────────────────────────────────────────── */
+.feedback {
+    margin-top: 1rem;
+    padding: 0.75rem 1rem;
+    border-radius: 10px;
+    font-size: 0.9rem;
+    font-weight: 500;
+    text-align: left;
+}
 
-/* 📱 Celulares y pantallas chicas (Menores a 480px) */
+.feedbackOk {
+    background-color: #dcfce7;
+    color: #166534;
+    border: 1px solid #86efac;
+}
+
+.feedbackError {
+    background-color: #fee2e2;
+    color: #991b1b;
+    border: 1px solid #fca5a5;
+}
+
 @media (max-width: 480px) {
     .container {
-        padding: 12px; /* Reducimos el margen externo para aprovechar el ancho */
-        justify-content: flex-start; /* En celulares conviene que empiece arriba por si salta el teclado virtual */
-        margin-top: 40px;
+        padding: 14px;
+        justify-content: flex-start;
+        padding-top: 32px;
     }
 
     .card {
-        padding: 1.5rem 1.2rem; /* Achicamos el padding interno para que no quede un cuadrado mini */
-        border-radius: 10px;
-        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08); /* Suavizamos la sombra en pantallas chicas */
+        padding: 1.5rem 1.25rem;
+        border-radius: 14px;
     }
 
     .title {
-        font-size: 20px; /* Título más compacto */
-        margin-bottom: 1.2rem;
+        font-size: 1.25rem;
     }
 
     .input {
-        padding: 14px 12px; /* Un pelín más alto el input para que sea más fácil de tocar */
-        font-size: 16px;    /* 🚨 Mantenemos en 16px para evitar el zoom molesto en navegadores móviles */
-        margin-bottom: 0.8rem;
+        padding: 14px 12px;
+        font-size: 16px;
     }
 
     .button {
-        padding: 14px; /* Botón más grande y cómodo para presionar con el dedo */
+        padding: 14px;
         font-size: 15px;
     }
 }

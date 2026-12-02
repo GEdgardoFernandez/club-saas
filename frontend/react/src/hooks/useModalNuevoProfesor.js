@@ -1,72 +1,104 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 
-const useModalNuevoProfesor = () => {
-    const [modalAbiertoProfesor, setModalAbiertoProfesor] = useState(false);
-    const [disciplinas, setDisciplinas] = useState([]);
+const useModalNuevoProfesor = (club = null, plan = null) => {
+  const [modalAbiertoProfesor, setModalAbiertoProfesor] = useState(false);
+  const [disciplinas, setDisciplinas] = useState([]);
+  const [cargando, setCargando] = useState(false);
+  const [error, setError] = useState(null);
 
-    const BASE_URL = 'https://sistemacodeba-production.up.railway.app/';
-    const cargarDisciplinas = async () => {
-        try {
-            const token = localStorage.getItem('token');
-            const response = await fetch(`${BASE_URL}/disciplinas`, {
-                method: 'GET',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${token}`
-                }
-            });
+  const apiUrl =
+    club?.apiUrl ||
+    club?.api_url ||
+    import.meta.env.VITE_API_URL ||
+    'http://localhost:5000';
 
-            if (response.ok) {
-                const data = await response.json();
-                setDisciplinas(data);
-            } else {
-                console.error("❌ Error al cargar disciplinas. Status:", response.status);
-            }
-        } catch (error) {
-            console.error("❌ Error de red al cargar disciplinas:", error);
-        }
-    };
+  const planActivo = String(plan || club?.plan || 'AVANZADO').toUpperCase();
+  const permitidoPorPlan = planActivo !== 'BASICO';
 
-    const guardarProfesor = async (datos) => {
-        // La ruta completa resultante es: /profesores/admin/profesores
-        const URL_GUARDAR = `${BASE_URL}/profesores/`;
+  const cargarDisciplinas = useCallback(async () => {
+    setError(null);
+    try {
+      const token = localStorage.getItem('token') || '';
+      const params = club?.slug ? `?club=${encodeURIComponent(club.slug)}` : '';
+      const response = await fetch(`${apiUrl}/disciplinas${params}`, {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+      });
 
-        console.log("🚀 Hook: Enviando POST a:", URL_GUARDAR);
-        console.log("2. Hook - Recibiendo datos en el hook:", datos);
+      if (response.ok) {
+        const data = await response.json().catch(() => []);
+        setDisciplinas(Array.isArray(data) ? data : data?.disciplinas || []);
+      } else {
+        setError('No se pudieron cargar las disciplinas.');
+      }
+    } catch {
+      setError('Error de red al cargar disciplinas.');
+    }
+  }, [apiUrl, club?.slug]);
 
-        try {
-            const token = localStorage.getItem('token');
-            const response = await fetch('https://sistemacodeba-production.up.railway.app/profesores/', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${localStorage.getItem('token')}`
-                },
-                body: JSON.stringify(datos)
-            });
+  const guardarProfesor = async (datos) => {
+    setError(null);
 
-            const result = await response.json();
-            console.log("3. Hook - Respuesta del servidor:", result);
+    if (!permitidoPorPlan) {
+      const msg = 'La gestión de profesores requiere Plan Intermedio o superior.';
+      setError(msg);
+      return { exito: false, mensaje: msg };
+    }
 
-            if (!response.ok) {
-                console.error("❌ Respuesta del servidor (Error):", result);
-                return false;
-            }
+    setCargando(true);
+    try {
+      const token = localStorage.getItem('token') || '';
+      const payload = {
+        ...datos,
+        ...(club?.slug ? { club: club.slug } : {}),
+        ...(club?.id ? { club_id: club.id } : {}),
+      };
 
-            console.log("✅ Respuesta del servidor (Éxito):", result);
-            return true;
-        } catch (error) {
-            console.error("❌ Error capturado en guardarProfesor:", error);
-            console.log("3. Hook - Error capturado:", error);
-            return false;
-        }
-    };
+      const response = await fetch(`${apiUrl}/profesores/`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(payload),
+      });
 
-    useEffect(() => {
-        if (modalAbiertoProfesor) cargarDisciplinas();
-    }, [modalAbiertoProfesor]);
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const msg = result.error || result.mensaje || 'No se pudo guardar el profesor.';
+        setError(msg);
+        return { exito: false, mensaje: msg };
+      }
 
-    return { modalAbiertoProfesor, setModalAbiertoProfesor, disciplinas, guardarProfesor };
+      return { exito: true, profesor: result.profesor || result };
+    } catch {
+      const msg = 'Error de conexión al guardar el profesor.';
+      setError(msg);
+      return { exito: false, mensaje: msg };
+    } finally {
+      setCargando(false);
+    }
+  };
+
+  useEffect(() => {
+    if (modalAbiertoProfesor) {
+      cargarDisciplinas();
+    }
+  }, [modalAbiertoProfesor, cargarDisciplinas]);
+
+  return {
+    modalAbiertoProfesor,
+    setModalAbiertoProfesor,
+    disciplinas,
+    cargando,
+    error,
+    permitidoPorPlan,
+    cargarDisciplinas,
+    guardarProfesor,
+  };
 };
 
 export default useModalNuevoProfesor;

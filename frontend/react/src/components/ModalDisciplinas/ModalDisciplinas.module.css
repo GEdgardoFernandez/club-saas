@@ -1,53 +1,116 @@
 .overlay {
+  --disc-primary: #0f172a;
+  --disc-secondary: #334155;
+  --disc-accent: #16a34a;
+
   position: fixed;
-  top: 0; left: 0; right: 0; bottom: 0;
+  inset: 0;
   z-index: 1000;
   display: flex;
   align-items: center;
   justify-content: center;
-  background-color: rgba(0, 0, 0, 0.5);
-  backdrop-filter: blur(4px);
+  background-color: rgba(15, 23, 42, 0.56);
+  backdrop-filter: blur(5px);
+  padding: 16px;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
 
 .container {
-  background-color: #ffffff;
-  border-radius: 12px;
-  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
-  max-width: 700px;
-  width: 100%;
-  margin: 0 16px;
+  position: relative;
   overflow: hidden;
-  border: 1px solid #e5e7eb;
+  background-color: #ffffff;
+  border-radius: 18px;
+  box-shadow: 0 24px 48px -12px rgba(15, 23, 42, 0.24);
+  max-width: 740px;
+  width: 100%;
+  border: 1px solid #e2e8f0;
+}
+
+.topAccent {
+  height: 5px;
+  width: 100%;
+  background: linear-gradient(90deg, var(--disc-primary), var(--disc-accent));
 }
 
 .header {
-  padding: 20px 24px;
-  border-bottom: 1px solid #f3f4f6;
+  padding: 18px 24px;
+  border-bottom: 1px solid #e2e8f0;
   display: flex;
   justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--disc-accent) 7%, #ffffff) 0%,
+    #f8fafc 100%
+  );
+}
+
+.headerMeta {
+  display: flex;
   align-items: center;
-  background-color: #f9fafb;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.clubLogo {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+  border-radius: 4px;
+}
+
+.clubBadge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--disc-primary);
+  background: color-mix(in srgb, var(--disc-accent) 14%, #ffffff);
+  border: 1px solid color-mix(in srgb, var(--disc-accent) 32%, transparent);
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.planBadge {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--disc-secondary);
+  background: #f1f5f9;
+  padding: 2px 8px;
+  border-radius: 999px;
 }
 
 .header h3 {
   margin: 0;
-  font-size: 1.25rem;
-  color: #1f2937;
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--disc-primary);
 }
 
 .sub {
-  margin: 4px 0 0 0;
-  font-size: 0.8rem;
-  color: #6b7280;
+  margin: 4px 0 0;
+  font-size: 0.82rem;
+  color: #64748b;
 }
 
 .closeButton {
-  background: none; border: none; font-size: 1.1rem;
-  color: #9ca3af; cursor: pointer; padding: 8px;
-  border-radius: 8px; transition: all 0.2s;
+  background: transparent;
+  border: none;
+  font-size: 1.05rem;
+  color: #64748b;
+  cursor: pointer;
+  padding: 8px;
+  border-radius: 10px;
+  line-height: 1;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
-.closeButton:hover { background-color: #e5e7eb; color: #4b5563; }
+.closeButton:hover:not(:disabled) {
+  background-color: #e2e8f0;
+  color: var(--disc-primary);
+}
 
 .body {
   padding: 20px 24px;
@@ -56,6 +119,69 @@
   gap: 12px;
   max-height: 70vh;
   overflow-y: auto;
+}
+
+.avisoPlan {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #92400e;
+  font-size: 0.82rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.btnUpgrade {
+  border: none;
+  background: var(--disc-primary);
+  color: #ffffff;
+  font-size: 0.76rem;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.feedback {
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.feedbackOk {
+  background: #dcfce7;
+  color: #166534;
+  border: 1px solid #86efac;
+}
+
+.feedbackError {
+  background: #fef2f2;
+  color: #991b1b;
+  border: 1px solid #fca5a5;
+}
+
+.feedbackPlan {
+  background: #fffbeb;
+  color: #92400e;
+  border: 1px solid #fde68a;
+}
+
+.mensajeEstado {
+  text-align: center;
+  color: #64748b;
+  font-size: 0.9rem;
+  padding: 16px 0;
+  margin: 0;
+}
+
+.scrollTabla {
+  width: 100%;
+  overflow-x: auto;
 }
 
 .tabla {
@@ -67,141 +193,170 @@
 .tabla th {
   text-align: left;
   padding: 10px 12px;
-  border-bottom: 2px solid #f3f4f6;
-  font-size: 0.75rem;
+  border-bottom: 2px solid #e2e8f0;
+  font-size: 0.74rem;
   font-weight: 700;
-  color: #9ca3af;
+  color: #64748b;
   text-transform: uppercase;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
 }
 
 .tabla td {
-  padding: 10px 12px;
-  border-bottom: 1px solid #f3f4f6;
-  color: #1f2937;
+  padding: 11px 12px;
+  border-bottom: 1px solid #f1f5f9;
+  color: #1e293b;
+  vertical-align: middle;
+}
+
+.nombreDisc {
+  font-weight: 600;
+  color: var(--disc-primary);
+}
+
+.colAccion {
+  text-align: right;
 }
 
 .inputGroup {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 4px;
-  border: 1px solid #d1d5db;
-  border-radius: 6px;
+  gap: 5px;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 8px;
   padding: 6px 10px;
-  width: fit-content;
-  transition: border-color 0.2s;
+  background: #ffffff;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .inputGroup:focus-within {
-  border-color: #2563eb;
-  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.1);
+  border-color: var(--disc-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--disc-accent) 18%, transparent);
 }
 
 .inputGroup span {
-  color: #6b7280;
+  color: #64748b;
   font-size: 0.9rem;
+  font-weight: 600;
 }
 
 .inputMonto {
   border: none;
   outline: none;
-  width: 90px;
+  width: 92px;
   font-size: 0.9rem;
-  color: #1f2937;
-  background-color: #ffffff;
+  font-weight: 600;
+  color: #0f172a;
+  background-color: transparent;
+}
+
+.inputMonto:disabled {
+  color: #94a3b8;
+  cursor: not-allowed;
+}
+
+.btnGuardar {
+  padding: 7px 14px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #ffffff;
+  background-color: var(--disc-accent);
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+  white-space: nowrap;
+}
+
+.btnGuardar:hover:not(:disabled) {
+  opacity: 0.9;
+}
+
+.btnGuardar:disabled {
+  background-color: #cbd5e1;
+  color: #64748b;
+  cursor: not-allowed;
 }
 
 .footer {
-  padding: 16px 24px;
-  background-color: #f9fafb;
-  border-top: 1px solid #f3f4f6;
+  padding: 14px 24px;
+  background-color: #f8fafc;
+  border-top: 1px solid #e2e8f0;
   display: flex;
   justify-content: flex-end;
 }
 
 .btnCerrar {
-  padding: 10px 18px;
+  padding: 9px 18px;
   font-size: 0.875rem;
-  font-weight: 500;
-  color: #4b5563;
+  font-weight: 600;
+  color: #334155;
   background-color: #ffffff;
-  border: 1px solid #d1d5db;
-  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
   cursor: pointer;
+  transition: background-color 0.15s ease;
 }
 
-.btnCerrar:hover { background-color: #f3f4f6; }
-
-.btnGuardar {
-  padding: 6px 14px;
-  font-size: 0.8rem;
-  font-weight: 500;
-  color: #ffffff;
-  background-color: #16a34a;
-  border: none;
-  border-radius: 6px;
-  cursor: pointer;
-  transition: background-color 0.2s;
+.btnCerrar:hover:not(:disabled) {
+  background-color: #f1f5f9;
 }
 
-.btnGuardar:hover { background-color: #15803d; }
-.btnGuardar:disabled { background-color: #9ca3af; cursor: not-allowed; }
-
-/* ──────────────────────────────────────────────
-   📱 SECCIÓN RESPONSIVA (MEDIA QUERIES)
-   ────────────────────────────────────────────── */
-
-/* 📱 Celulares y Pantallas Chicas (Menores a 600px) */
 @media (max-width: 600px) {
+  .overlay {
+    padding: 10px;
+  }
+
   .container {
-    margin: 0 10px;    /* Evita que toque las paredes del celular */
-    max-height: 94vh;  /* Ajustamos la altura para que entre cómodo en pantallas cortas */
+    max-height: 94vh;
     display: flex;
     flex-direction: column;
+    border-radius: 14px;
   }
 
   .header {
-    padding: 16px;    /* Reducimos relleno */
+    padding: 16px;
   }
 
   .header h3 {
-    font-size: 1.1rem; /* Título adaptado */
+    font-size: 1.1rem;
   }
 
   .body {
     padding: 16px;
     gap: 10px;
-    max-height: none;  /* El scroll lo domina el flexbox principal */
+    max-height: none;
     flex: 1;
     overflow-y: auto;
-    
-    /* 🚨 Clave: Hacemos que el cuerpo sea el contenedor con scroll horizontal 
-       para la tabla interna, protegiendo la estructura del modal */
-    width: 100%;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch; 
     box-sizing: border-box;
   }
 
-  .tabla {
-    min-width: 500px;  /* Forzamos a que la tabla mantenga un ancho mínimo legible al scrollear de lado */
+  .avisoPlan {
+    flex-direction: column;
+    align-items: flex-start;
   }
 
-  .tabla th, .tabla td {
-    padding: 10px 8px; /* Compactamos un toque los espacios entre celdas */
+  .tabla {
+    min-width: 520px;
+  }
+
+  .tabla th,
+  .tabla td {
+    padding: 10px 8px;
     font-size: 13px;
   }
 
   .inputGroup {
-    padding: 10px 12px; /* Más alto el contenedor del input para meter el dedo fácil */
+    padding: 8px 10px;
   }
 
   .inputMonto {
-    font-size: 16px;    /* 🚨 Evita que navegadores móviles pinchen la pantalla con un zoom automático */
-    width: 80px;
+    font-size: 16px;
+    width: 82px;
   }
 
   .btnGuardar {
-    padding: 10px 14px; /* Botón de la fila más grande y cómodo de presionar */
+    padding: 9px 12px;
     font-size: 13px;
   }
 
@@ -210,7 +365,7 @@
   }
 
   .btnCerrar {
-    width: 100%;       /* Botón de cerrar del pie a ancho completo */
+    width: 100%;
     padding: 12px;
     text-align: center;
     font-size: 15px;

@@ -1,53 +1,116 @@
 .overlay {
+  --cobro-primary: #0f172a;
+  --cobro-secondary: #334155;
+  --cobro-accent: #0284c7;
+
   position: fixed;
-  top: 0; left: 0; right: 0; bottom: 0;
+  inset: 0;
   z-index: 1000;
   display: flex;
   align-items: center;
   justify-content: center;
-  background-color: rgba(0, 0, 0, 0.5);
-  backdrop-filter: blur(4px);
+  background-color: rgba(15, 23, 42, 0.56);
+  backdrop-filter: blur(5px);
+  padding: 16px;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
 
 .container {
+  position: relative;
+  overflow: hidden;
   background-color: #ffffff;
-  border-radius: 12px;
-  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+  border-radius: 18px;
+  box-shadow: 0 24px 48px -12px rgba(15, 23, 42, 0.24);
   max-width: 560px;
   width: 100%;
-  margin: 0 16px;
-  overflow: hidden;
-  border: 1px solid #e5e7eb;
+  border: 1px solid #e2e8f0;
+}
+
+.topAccent {
+  height: 5px;
+  width: 100%;
+  background: linear-gradient(90deg, var(--cobro-primary), var(--cobro-accent));
 }
 
 .header {
-  padding: 20px 24px;
-  border-bottom: 1px solid #f3f4f6;
+  padding: 18px 24px;
+  border-bottom: 1px solid #e2e8f0;
   display: flex;
   justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--cobro-accent) 7%, #ffffff) 0%,
+    #f8fafc 100%
+  );
+}
+
+.headerMeta {
+  display: flex;
   align-items: center;
-  background-color: #f9fafb;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.clubLogo {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+  border-radius: 4px;
+}
+
+.clubTag {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--cobro-primary);
+  background: color-mix(in srgb, var(--cobro-accent) 14%, #ffffff);
+  border: 1px solid color-mix(in srgb, var(--cobro-accent) 32%, transparent);
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.planTag {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--cobro-secondary);
+  background: #f1f5f9;
+  padding: 2px 8px;
+  border-radius: 999px;
 }
 
 .header h3 {
   margin: 0;
-  font-size: 1.25rem;
-  color: #1f2937;
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--cobro-primary);
 }
 
 .sub {
-  margin: 4px 0 0 0;
-  font-size: 0.8rem;
-  color: #6b7280;
+  margin: 4px 0 0;
+  font-size: 0.82rem;
+  color: #64748b;
 }
 
 .closeButton {
-  background: none; border: none; font-size: 1.1rem;
-  color: #9ca3af; cursor: pointer; padding: 8px;
-  border-radius: 8px; transition: all 0.2s;
+  background: transparent;
+  border: none;
+  font-size: 1.05rem;
+  color: #64748b;
+  cursor: pointer;
+  padding: 8px;
+  border-radius: 10px;
+  line-height: 1;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
-.closeButton:hover { background-color: #e5e7eb; color: #4b5563; }
+.closeButton:hover:not(:disabled) {
+  background-color: #e2e8f0;
+  color: var(--cobro-primary);
+}
 
 .body {
   padding: 20px 24px;
@@ -66,45 +129,56 @@
 .dniInput {
   flex: 1;
   padding: 10px 12px;
-  border-radius: 6px;
-  border: 1px solid #d1d5db;
-  font-size: 0.9rem;
-  color: #1f2937;
+  border-radius: 10px;
+  border: 1.5px solid #cbd5e1;
+  font-size: 0.92rem;
+  color: #0f172a;
   outline: none;
-  background: #fff;
+  background: #ffffff;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .dniInput:focus {
-  border-color: #2563eb;
-  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.1);
+  border-color: var(--cobro-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--cobro-accent) 18%, transparent);
 }
 
 .btnBuscar {
   padding: 10px 18px;
-  background: #0C3B6E;
-  color: #fff;
+  background: var(--cobro-primary);
+  color: #ffffff;
   border: none;
-  border-radius: 6px;
-  font-size: 0.875rem;
-  font-weight: 500;
+  border-radius: 10px;
+  font-size: 0.88rem;
+  font-weight: 600;
   cursor: pointer;
+  transition: opacity 0.15s ease;
 }
 
-.btnBuscar:disabled { background: #9ca3af; cursor: not-allowed; }
+.btnBuscar:hover:not(:disabled) {
+  opacity: 0.92;
+}
+
+.btnBuscar:disabled {
+  background: #94a3b8;
+  cursor: not-allowed;
+}
 
 .errorMsg {
-  background: #fee2e2;
+  background: #fef2f2;
   color: #991b1b;
+  border: 1px solid #fecaca;
   padding: 10px 14px;
-  border-radius: 6px;
+  border-radius: 10px;
   font-size: 0.875rem;
+  font-weight: 500;
 }
 
 .socioCard {
   background: #f8fafc;
-  border-radius: 8px;
+  border-radius: 12px;
   padding: 16px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid #e2e8f0;
 }
 
 .socioHeader {
@@ -115,43 +189,57 @@
 }
 
 .socioAvatar {
-  width: 42px;
-  height: 42px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
-  background: #0C3B6E;
+  background: var(--cobro-primary);
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #fff;
+  color: #ffffff;
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 700;
   flex-shrink: 0;
 }
 
-.socioInfo { flex: 1; }
+.socioInfo {
+  flex: 1;
+  min-width: 0;
+}
 
 .socioNombre {
   font-size: 15px;
-  font-weight: 500;
-  color: #1f2937;
+  font-weight: 700;
+  color: var(--cobro-primary);
 }
 
 .socioSub {
   font-size: 12px;
-  color: #6b7280;
+  color: #64748b;
   margin-top: 2px;
 }
 
 .badge {
   font-size: 11px;
-  font-weight: 500;
+  font-weight: 700;
   padding: 3px 10px;
-  border-radius: 20px;
+  border-radius: 999px;
 }
 
-.badgeOk { background: #dcfce7; color: #166534; }
-.badgeWarn { background: #fef9c3; color: #854d0e; }
-.badgeDanger { background: #fee2e2; color: #991b1b; }
+.badgeOk {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.badgeWarn {
+  background: #fef9c3;
+  color: #854d0e;
+}
+
+.badgeDanger {
+  background: #fee2e2;
+  color: #991b1b;
+}
 
 .socioDatos {
   display: grid;
@@ -159,22 +247,35 @@
   gap: 10px;
 }
 
-.dato { display: flex; flex-direction: column; gap: 2px; }
-.datoLabel { font-size: 11px; color: #6b7280; }
-.datoValue { font-size: 13px; font-weight: 500; color: #1f2937; }
+.dato {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.datoLabel {
+  font-size: 11px;
+  color: #64748b;
+}
+
+.datoValue {
+  font-size: 13px;
+  font-weight: 600;
+  color: #0f172a;
+}
 
 .pagoSection {
-  border-top: 1px solid #f3f4f6;
-  padding-top: 16px;
+  border-top: 1px solid #e2e8f0;
+  padding-top: 14px;
 }
 
 .sectionTitle {
-  font-size: 0.75rem;
+  font-size: 0.74rem;
   font-weight: 700;
-  color: #9ca3af;
+  color: var(--cobro-accent);
   text-transform: uppercase;
-  letter-spacing: 0.04em;
-  margin-bottom: 12px;
+  letter-spacing: 0.05em;
+  margin: 0 0 12px;
 }
 
 .row {
@@ -190,129 +291,175 @@
 }
 
 .formGroup label {
-  font-size: 0.85rem;
+  font-size: 0.84rem;
   font-weight: 600;
-  color: #4b5563;
+  color: #334155;
 }
 
-.formGroup input, .formGroup select {
+.formGroup input,
+.formGroup select {
   padding: 10px 12px;
-  border-radius: 6px;
-  border: 1px solid #d1d5db;
+  border-radius: 10px;
+  border: 1.5px solid #cbd5e1;
   font-size: 0.9rem;
-  color: #1f2937;
-  background-color: #fff;
+  color: #0f172a;
+  background-color: #ffffff;
   outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.formGroup input:focus, .formGroup select:focus {
-  border-color: #2563eb;
-  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.1);
+.formGroup input:focus,
+.formGroup select:focus {
+  border-color: var(--cobro-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--cobro-accent) 18%, transparent);
+}
+
+.avisoPlan {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #92400e;
+  font-size: 0.8rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.btnUpgrade {
+  border: none;
+  background: var(--cobro-primary);
+  color: #ffffff;
+  font-size: 0.76rem;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  flex-shrink: 0;
 }
 
 .footer {
-  padding: 16px 24px;
-  background-color: #f9fafb;
-  border-top: 1px solid #f3f4f6;
+  padding: 14px 24px;
+  background-color: #f8fafc;
+  border-top: 1px solid #e2e8f0;
   display: flex;
   justify-content: flex-end;
-  gap: 12px;
+  gap: 10px;
 }
 
 .btnCancel {
-  padding: 10px 18px;
+  padding: 9px 18px;
   font-size: 0.875rem;
-  font-weight: 500;
-  color: #4b5563;
+  font-weight: 600;
+  color: #334155;
   background-color: #ffffff;
-  border: 1px solid #d1d5db;
-  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
   cursor: pointer;
+  transition: background-color 0.15s ease;
 }
 
-.btnCancel:hover { background-color: #f3f4f6; }
+.btnCancel:hover:not(:disabled) {
+  background-color: #f1f5f9;
+}
 
 .btnSubmit {
-  padding: 10px 18px;
+  padding: 9px 18px;
   font-size: 0.875rem;
-  font-weight: 500;
+  font-weight: 600;
   color: #ffffff;
-  background-color: #0C3B6E;
+  background-color: var(--cobro-primary);
   border: none;
-  border-radius: 8px;
+  border-radius: 10px;
   cursor: pointer;
+  transition: opacity 0.15s ease;
 }
 
-.btnSubmit:hover { background-color: #185FA5; }
-.btnSubmit:disabled { background-color: #9ca3af; cursor: not-allowed; }
+.btnSubmit:hover:not(:disabled) {
+  opacity: 0.92;
+}
 
-/* ──────────────────────────────────────────────
-   📱 SECCIÓN RESPONSIVA (MEDIA QUERIES)
-   ────────────────────────────────────────────── */
+.btnSubmit:disabled,
+.btnCancel:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
 
-/* 📱 Celulares y Smartphones (Pantallas menores a 500px) */
 @media (max-width: 500px) {
+  .overlay {
+    padding: 10px;
+  }
+
   .container {
-    margin: 0 10px;    /* Evitamos que el modal toque los extremos del celu */
-    max-height: 94vh;  /* Control de altura general */
+    max-height: 94vh;
     display: flex;
     flex-direction: column;
+    border-radius: 14px;
   }
 
   .header {
-    padding: 14px 16px; /* Reducimos el colchón de la cabecera */
+    padding: 14px 16px;
   }
 
   .header h3 {
-    font-size: 1.1rem; /* Título más compacto */
+    font-size: 1.1rem;
   }
 
   .body {
-    padding: 16px; /* Achicamos paddings para estirar la vista del formulario */
+    padding: 16px;
     gap: 14px;
-    max-height: none; /* Le delegamos el scroll al flex base */
+    max-height: none;
     flex: 1;
     overflow-y: auto;
   }
 
   .dniInput {
     padding: 12px;
-    font-size: 16px; /* Clave: frena el auto-zoom nativo en iOS y Android */
+    font-size: 16px;
   }
 
   .btnBuscar {
-    padding: 12px 16px; /* Botón de búsqueda más touch-friendly */
+    padding: 12px 16px;
   }
 
   .socioHeader {
-    flex-direction: column; /* Apilamos avatar y datos del socio en pantallas críticas */
+    flex-direction: column;
     align-items: flex-start;
     gap: 8px;
   }
 
   .socioDatos {
-    grid-template-columns: 1fr; /* 🚨 Los datos del socio (DNI, Teléfono) van en 1 sola columna */
+    grid-template-columns: 1fr;
     gap: 8px;
   }
 
   .row {
-    grid-template-columns: 1fr; /* 🚨 El formulario de pago (Monto, Fecha, Modo) pasa a ser vertical */
+    grid-template-columns: 1fr;
     gap: 12px;
   }
 
-  .formGroup input, .formGroup select {
+  .formGroup input,
+  .formGroup select {
     padding: 12px;
-    font-size: 16px; /* Evita zoom molesto al rellenar los datos de cobro */
+    font-size: 16px;
+  }
+
+  .avisoPlan {
+    flex-direction: column;
+    align-items: flex-start;
   }
 
   .footer {
-    flex-direction: column-reverse; /* El botón de "Cobrar" queda arriba del "Cancelar" */
+    flex-direction: column-reverse;
     gap: 8px;
     padding: 12px 16px;
   }
 
-  .btnCancel, .btnSubmit {
-    width: 100%;    /* Botones de acción a ancho completo */
+  .btnCancel,
+  .btnSubmit {
+    width: 100%;
     padding: 12px;
     text-align: center;
     font-size: 15px;

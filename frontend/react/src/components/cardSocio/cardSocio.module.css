@@ -1,97 +1,172 @@
-/* --- Contenedor de fondo (Fondo oscuro difuminado) --- */
 .overlay {
+  --card-primary: #0284c7;
+  --card-secondary: #0f172a;
+
   position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  inset: 0;
   z-index: 1000;
   display: flex;
   align-items: center;
   justify-content: center;
-  background-color: rgba(0, 0, 0, 0.5);
-  backdrop-filter: blur(4px);
+  background-color: rgba(15, 23, 42, 0.55);
+  backdrop-filter: blur(5px);
   animation: fadeIn 0.2s ease-out;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
 
-/* --- Ventana Modal --- */
 .container {
+  position: relative;
   background-color: #ffffff;
-  border-radius: 12px;
-  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
-  max-width: 440px;
+  border-radius: 18px;
+  box-shadow: 0 24px 48px -12px rgba(15, 23, 42, 0.25);
+  max-width: 460px;
   width: 100%;
   margin: 0 16px;
   overflow: hidden;
-  border: 1px solid #e5e7eb;
-  transform: scale(1);
-  transition: transform 0.2s ease;
+  border: 1px solid #e2e8f0;
+  animation: slideUp 0.2s ease-out;
+}
+
+.topAccent {
+  height: 5px;
+  width: 100%;
+  background: linear-gradient(90deg, var(--card-primary), var(--card-secondary));
 }
 
 .header {
-  padding: 24px;
-  border-bottom: 1px solid #f3f4f6;
+  padding: 20px 24px;
+  border-bottom: 1px solid #f1f5f9;
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  background-color: #f9fafb;
+  gap: 12px;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--card-primary) 7%, #ffffff) 0%,
+    #f8fafc 100%
+  );
+}
+
+.headerFlex {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.avatar {
+  width: 66px;
+  height: 66px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2.5px solid var(--card-primary);
+  background-color: #f1f5f9;
+}
+
+.avatarPlaceholder {
+  width: 66px;
+  height: 66px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background-color: var(--card-secondary);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.25rem;
+  font-weight: 700;
+  border: 2.5px solid color-mix(in srgb, var(--card-primary) 45%, #cbd5e1);
+}
+
+.badgesRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.clubPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--card-secondary);
+  background-color: color-mix(in srgb, var(--card-primary) 12%, #ffffff);
+  border: 1px solid color-mix(in srgb, var(--card-primary) 28%, transparent);
+  padding: 3px 8px;
+  border-radius: 999px;
+}
+
+.clubMiniLogo {
+  width: 14px;
+  height: 14px;
+  object-fit: contain;
+  border-radius: 3px;
+}
+
+.headerInfo {
+  min-width: 0;
 }
 
 .headerInfo h3 {
-  margin: 8px 0 2px 0;
-  font-size: 1.25rem;
+  margin: 7px 0 3px;
+  font-size: 1.2rem;
   font-weight: 700;
-  color: #1f2937;
+  color: var(--card-secondary);
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .headerInfo p {
   margin: 0;
-  font-size: 0.75rem;
-  color: #6b7280;
+  font-size: 0.78rem;
+  color: #64748b;
 }
 
-/* --- Botón Cerrar (X) --- */
 .closeButton {
-  background: none;
+  background: transparent;
   border: none;
-  font-size: 1.1rem;
-  color: #9ca3af;
+  font-size: 1.05rem;
+  color: #64748b;
   cursor: pointer;
   padding: 8px;
-  border-radius: 8px;
-  transition: all 0.2s;
+  border-radius: 10px;
+  transition: background-color 0.15s ease, color 0.15s ease;
   line-height: 1;
+  flex-shrink: 0;
 }
 
 .closeButton:hover {
-  color: #4b5563;
-  background-color: #e5e7eb;
+  color: var(--card-secondary);
+  background-color: #e2e8f0;
 }
 
-/* --- Cuerpo del Modal --- */
 .body {
-  padding: 24px;
+  padding: 20px 24px;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 18px;
   max-height: 65vh;
   overflow-y: auto;
 }
 
-/* --- Secciones internas --- */
 .sectionTitle {
-  margin: 0 0 8px 0;
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: #9ca3af;
+  margin: 0 0 8px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--card-primary);
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.06em;
 }
 
 .infoBox {
-  background-color: #f9fafb;
-  padding: 12px;
-  border-radius: 8px;
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  padding: 12px 14px;
+  border-radius: 12px;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -100,20 +175,19 @@
 .infoBox p {
   margin: 0;
   font-size: 0.875rem;
-  color: #374151;
+  color: #334155;
 }
 
 .infoBox span {
-  color: #6b7280;
-  font-weight: 500;
+  color: #64748b;
+  font-weight: 600;
 }
 
 .fechaDestacada {
-  font-weight: 600 !important;
-  color: #111827 !important;
+  font-weight: 700;
+  color: var(--card-secondary);
 }
 
-/* --- Grid de Aptos Médicos --- */
 .gridRequisitos {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -122,7 +196,7 @@
 
 .badgeRequisito {
   padding: 12px;
-  border-radius: 8px;
+  border-radius: 12px;
   border: 1px solid;
   text-align: center;
 }
@@ -133,17 +207,16 @@
 
 .reqTitulo {
   font-size: 0.75rem;
-  font-weight: 500;
-  color: #6b7280;
+  font-weight: 600;
+  opacity: 0.85;
 }
 
 .reqEstado {
   font-size: 0.875rem;
   font-weight: 700;
-  margin-top: 4px !important;
+  margin-top: 4px;
 }
 
-/* Colores dinámicos para requisitos */
 .reqValido {
   background-color: #f0fdf4;
   border-color: #bbf7d0;
@@ -156,182 +229,163 @@
   color: #991b1b;
 }
 
-/* --- Badges de Estado (Membresía) --- */
 .badgeEstado {
   display: inline-block;
-  font-size: 0.75rem;
+  font-size: 0.72rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  padding: 4px 10px;
+  padding: 3px 10px;
   border-radius: 9999px;
   border: 1px solid;
 }
 
 .estadoAlDia {
-  background-color: #f0fdf4;
+  background-color: #dcfce7;
   color: #166534;
-  border-color: #bbf7d0;
+  border-color: #86efac;
 }
 
 .estadoVencido {
-  background-color: #fef2f2;
+  background-color: #fee2e2;
   color: #991b1b;
-  border-color: #fecaca;
+  border-color: #fca5a5;
 }
 
 .estadoSuspendido {
-  background-color: #fffbeb;
+  background-color: #fef3c7;
   color: #92400e;
-  border-color: #fde68a;
+  border-color: #fcd34d;
 }
 
 .estadoDefault {
-  background-color: #f3f4f6;
-  color: #374151;
-  border-color: #e5e7eb;
+  background-color: #f1f5f9;
+  color: #334155;
+  border-color: #cbd5e1;
 }
 
-/* --- Pie del Modal --- */
 .footer {
-  padding: 16px 24px;
-  background-color: #f9fafb;
-  border-top: 1px solid #f3f4f6;
+  padding: 14px 24px;
+  background-color: #f8fafc;
+  border-top: 1px solid #e2e8f0;
   display: flex;
   justify-content: flex-end;
 }
 
 .closeBtnSecondary {
-  padding: 8px 16px;
+  padding: 9px 16px;
   font-size: 0.875rem;
-  font-weight: 500;
-  color: #374151;
+  font-weight: 600;
+  color: var(--card-secondary);
   background-color: #ffffff;
-  border: 1px solid #d1d5db;
-  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
   cursor: pointer;
-  transition: background-color 0.2s;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
 .closeBtnSecondary:hover {
-  background-color: #f3f4f6;
-}
-
-/* --- Animaciones --- */
-@keyframes fadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-/* --- Nuevos estilos para la distribución con Foto de Perfil --- */
-.headerFlex {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-.avatar {
-  width: 65px;
-  height: 65px;
-  border-radius: 50%;
-  object-fit: cover;
-  border: 2px solid #e5e7eb;
-  background-color: #f3f4f6;
-}
-
-.avatarPlaceholder {
-  width: 65px;
-  height: 65px;
-  border-radius: 50%;
-  background-color: #e5e7eb;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 1.8rem;
-  color: #9ca3af;
-  border: 2px solid #d1d5db;
+  background-color: #f1f5f9;
+  border-color: #94a3b8;
 }
 
 .numeroSocioDestacado {
-  font-weight: 600;
-  color: #374151;
-  background-color: #e5e7eb;
-  padding: 1px 6px;
-  border-radius: 4px;
-  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--card-secondary);
+  background-color: #e2e8f0;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 0.76rem;
 }
 
-/* ──────────────────────────────────────────────
-   📱 SECCIÓN RESPONSIVA (MEDIA QUERIES)
-   ────────────────────────────────────────────── */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
 
-/* 📱 Celulares y Pantallas Pequeñas (Menores a 480px) */
+@keyframes slideUp {
+  from {
+    transform: translateY(8px);
+    opacity: 0.9;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
 @media (max-width: 480px) {
   .container {
-    margin: 0 10px; /* Reducimos el margen lateral para aprovechar la pantalla */
-    max-height: 92vh; /* Evita que el modal entero desborde el alto de la pantalla del celular */
+    margin: 0 10px;
+    max-height: 92vh;
     display: flex;
     flex-direction: column;
+    border-radius: 14px;
   }
 
   .header {
-    padding: 16px; /* Header un poco más compacto */
+    padding: 16px;
     position: relative;
   }
 
   .headerFlex {
     gap: 12px;
-    max-width: 85%; /* Deja espacio libre a la derecha para que el botón 'X' no pise el texto */
+    max-width: 86%;
   }
 
-  .avatar, .avatarPlaceholder {
-    width: 50px;  /* Fotos de perfil un poco más chicas en celular */
-    height: 50px;
-    font-size: 1.4rem;
+  .avatar,
+  .avatarPlaceholder {
+    width: 52px;
+    height: 52px;
+    font-size: 1rem;
   }
 
   .headerInfo h3 {
-    font-size: 1.1rem; /* Nombre del socio más adaptado */
+    font-size: 1.05rem;
   }
 
   .closeButton {
     position: absolute;
-    top: 12px;
-    right: 12px; /* Posicionamiento absoluto para que no rompa el flex de la cabecera */
+    top: 10px;
+    right: 10px;
   }
 
   .body {
-    padding: 16px; /* Menos espacio muerto */
-    gap: 16px;
-    max-height: none; /* Dejamos que el flex del contenedor maneje el scroll */
+    padding: 16px;
+    gap: 14px;
+    max-height: none;
     flex: 1;
     overflow-y: auto;
   }
 
   .gridRequisitos {
-    grid-template-columns: 1fr; /* 🚨 Los aptos médicos pasan a 1 sola columna vertical */
+    grid-template-columns: 1fr;
     gap: 8px;
   }
 
   .badgeRequisito {
-    padding: 10px; /* Badges más compactos */
+    padding: 10px 12px;
     display: flex;
-    justify-content: space-between; /* Alineación horizontal limpia en móviles */
+    justify-content: space-between;
     align-items: center;
     text-align: left;
   }
 
   .reqEstado {
-    margin-top: 0 !important; /* Quita el margen superior del diseño de escritorio */
-    font-size: 0.8rem;
+    margin-top: 0;
+    font-size: 0.82rem;
   }
 
   .footer {
-    padding: 12px 16px; /* Footer ajustado */
+    padding: 12px 16px;
   }
 
   .closeBtnSecondary {
-    width: 100%; /* Botón de cerrar de abajo a pantalla completa para el touch */
+    width: 100%;
     padding: 12px;
     text-align: center;
   }

@@ -1,98 +1,204 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import styles from './CrearUsuario.module.css';
 import { useCrearUsuario } from '../../hooks/useCrearUsuario';
-const ModalCrearUsuario = ({ isOpen, onClose, onUsuarioCreado }) => {
-    const {
-        formData,
-        loading,
-        esAdmin,
-        handleChange,
-        handleSubmit
-    } = useCrearUsuario(onUsuarioCreado, onClose, isOpen);
 
-    // 🔐 Doble bloqueo de seguridad (Por estado del modal y por Rol)
-    if (!isOpen || !esAdmin) return null;
+const TEMA_MODAL_USUARIO = {
+  colorPrimario: '#2563eb',
+  colorSecundario: '#0f172a',
+  logoUrl: '',
+  nombre: '',
+};
 
-    return (
-        <div className={styles.overlay}>
-            <div className={styles.modalContainer}>
+const ModalCrearUsuario = ({ isOpen, onClose, onUsuarioCreado, club = {} }) => {
+  const {
+    formData,
+    loading,
+    esAdmin,
+    handleChange,
+    handleSubmit,
+  } = useCrearUsuario(onUsuarioCreado, onClose, isOpen);
 
-                {/* Encabezado */}
-                <div className={styles.modalHeader}>
-                    <div>
-                        <h3>Alta de Nuevo Usuario</h3>
-                        <p>Asignación de credenciales para personal del club</p>
-                    </div>
-                    <button onClick={onClose} className={styles.btnCloseTop} disabled={loading}>✕</button>
-                </div>
+  useEffect(() => {
+    if (!isOpen || !esAdmin || loading) return;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        onClose?.();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, esAdmin, loading, onClose]);
 
-                {/* Formulario */}
-                <form onSubmit={handleSubmit} className={styles.userForm}>
+  if (!isOpen || !esAdmin) return null;
 
-                    <div className={styles.formGroup}>
-                        <label>Nombre Completo</label>
-                        <input
-                            type="text" name="nombre" required value={formData.nombre}
-                            onChange={handleChange} placeholder="Ej: Carlos Tevez" disabled={loading}
-                        />
-                    </div>
+  const colorPrimario =
+    club.colorPrimario || club.color_primario || TEMA_MODAL_USUARIO.colorPrimario;
+  const colorSecundario =
+    club.colorSecundario || club.color_secundario || TEMA_MODAL_USUARIO.colorSecundario;
+  const logoClub = club.logoUrl || club.logo_url || TEMA_MODAL_USUARIO.logoUrl;
+  const nombreClub = club.nombre || TEMA_MODAL_USUARIO.nombre;
 
-                    <div className={styles.formGroup}>
-                        <label>Correo Electrónico (Email)</label>
-                        <input
-                            type="email" name="email" required value={formData.email}
-                            onChange={handleChange} placeholder="correo@club.com" disabled={loading}
-                        />
-                    </div>
+  const estiloTema = {
+    '--user-modal-primary': colorPrimario,
+    '--user-modal-secondary': colorSecundario,
+  };
 
-                    <div className={styles.formGroup}>
-                        <label>Contraseña Inicial</label>
-                        <input
-                            type="password" name="password" required value={formData.password}
-                            onChange={handleChange} placeholder="Mínimo 6 caracteres" disabled={loading}
-                        />
-                    </div>
+  const handleOverlayClick = (e) => {
+    if (e.target === e.currentTarget && !loading) {
+      onClose?.();
+    }
+  };
 
-                    <div className={styles.row}>
-                        <div className={styles.formGroup}>
-                            <label>Rol del Sistema</label>
-                            <select name="rol" value={formData.rol} onChange={handleChange} disabled={loading}>
-                                <option value="recepcionista">Recepcionista (Limitado)</option>
-                                <option value="admin">Administrador (Acceso Total)</option>
-                            </select>
-                        </div>
+  return (
+    <div
+      className={styles.overlay}
+      style={estiloTema}
+      onClick={handleOverlayClick}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Alta de Nuevo Usuario"
+    >
+      <div className={styles.modalContainer}>
+        <div className={styles.topAccent} />
 
-                        <div className={styles.formGroup}>
-                            <label>Fecha de Registro</label>
-                            <input type="date" name="created_at" readOnly value={formData.created_at} className={styles.readOnlyInput} />
-                        </div>
-                    </div>
+        <div className={styles.modalHeader}>
+          <div className={styles.headerContent}>
+            {nombreClub || logoClub ? (
+              <div className={styles.clubTag}>
+                {logoClub ? (
+                  <img src={logoClub} alt="" className={styles.clubLogo} />
+                ) : null}
+                <span>{nombreClub || 'Institución'}</span>
+              </div>
+            ) : null}
 
-                    {/* Switch Booleano Activo */}
-                    <div className={styles.checkboxGroup}>
-                        <label className={styles.switchLabel}>
-                            <input type="checkbox" name="activo" checked={formData.activo} onChange={handleChange} disabled={loading} />
-                            <span className={styles.slider}></span>
-                        </label>
-                        <span className={styles.checkboxText}>
-                            {formData.activo ? '🟢 Cuenta Activa (Permite Login)' : '🔴 Cuenta Suspendida'}
-                        </span>
-                    </div>
+            <h3>Alta de Nuevo Usuario</h3>
+            <p>Asignación de credenciales para personal del club</p>
+          </div>
 
-                    {/* Botonera Inferior */}
-                    <div className={styles.modalFooter}>
-                        <button type="button" onClick={onClose} className={styles.btnCancel} disabled={loading}>
-                            Cancelar
-                        </button>
-                        <button type="submit" className={styles.btnSubmit} disabled={loading}>
-                            {loading ? 'Guardando...' : 'Registrar'}
-                        </button>
-                    </div>
-
-                </form>
-            </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className={styles.btnCloseTop}
+            disabled={loading}
+            aria-label="Cerrar modal"
+          >
+            ✕
+          </button>
         </div>
-    );
+
+        <form onSubmit={handleSubmit} className={styles.userForm}>
+          <div className={styles.formGroup}>
+            <label htmlFor="usuario-nombre">Nombre Completo</label>
+            <input
+              id="usuario-nombre"
+              type="text"
+              name="nombre"
+              required
+              value={formData.nombre}
+              onChange={handleChange}
+              placeholder="Ej: Carlos Tevez"
+              disabled={loading}
+            />
+          </div>
+
+          <div className={styles.formGroup}>
+            <label htmlFor="usuario-email">Correo Electrónico (Email)</label>
+            <input
+              id="usuario-email"
+              type="email"
+              name="email"
+              required
+              value={formData.email}
+              onChange={handleChange}
+              placeholder="correo@club.com"
+              disabled={loading}
+            />
+          </div>
+
+          <div className={styles.formGroup}>
+            <label htmlFor="usuario-password">Contraseña Inicial</label>
+            <input
+              id="usuario-password"
+              type="password"
+              name="password"
+              required
+              value={formData.password}
+              onChange={handleChange}
+              placeholder="Mínimo 6 caracteres"
+              disabled={loading}
+            />
+          </div>
+
+          <div className={styles.row}>
+            <div className={styles.formGroup}>
+              <label htmlFor="usuario-rol">Rol del Sistema</label>
+              <select
+                id="usuario-rol"
+                name="rol"
+                value={formData.rol}
+                onChange={handleChange}
+                disabled={loading}
+              >
+                <option value="recepcionista">Recepcionista (Limitado)</option>
+                <option value="admin">Administrador (Acceso Total)</option>
+              </select>
+            </div>
+
+            <div className={styles.formGroup}>
+              <label htmlFor="usuario-fecha">Fecha de Registro</label>
+              <input
+                id="usuario-fecha"
+                type="date"
+                name="created_at"
+                readOnly
+                value={formData.created_at}
+                className={styles.readOnlyInput}
+              />
+            </div>
+          </div>
+
+          <div className={styles.checkboxGroup}>
+            <label className={styles.switchLabel}>
+              <input
+                type="checkbox"
+                name="activo"
+                role="switch"
+                aria-checked={Boolean(formData.activo)}
+                checked={Boolean(formData.activo)}
+                onChange={handleChange}
+                disabled={loading}
+              />
+              <span className={styles.slider} />
+            </label>
+            <span className={styles.checkboxText}>
+              {formData.activo
+                ? 'Cuenta Activa (Permite iniciar sesión)'
+                : 'Cuenta Suspendida'}
+            </span>
+          </div>
+
+          <div className={styles.modalFooter}>
+            <button
+              type="button"
+              onClick={onClose}
+              className={styles.btnCancel}
+              disabled={loading}
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              className={styles.btnSubmit}
+              disabled={loading}
+            >
+              {loading ? 'Guardando...' : 'Registrar'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
 };
 
 export default ModalCrearUsuario;

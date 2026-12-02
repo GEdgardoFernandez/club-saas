@@ -1,201 +1,322 @@
 .pageContainer {
-  background-image: url('../../assets/codeba.png');
+  --login-primary: #0f172a;
+  --login-secondary: #1e293b;
+  --login-accent: #0284c7;
+
+  background: linear-gradient(135deg, var(--login-primary) 0%, var(--login-secondary) 100%);
   background-size: cover;
   background-position: center;
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   box-sizing: border-box;
+  position: relative;
+}
+
+.pageContainer::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.42);
+  pointer-events: none;
 }
 
 /* ─── BARRA SUPERIOR (HEADER) ─── */
 .header {
+  position: relative;
+  z-index: 1;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 30px 60px;
+  padding: 24px 48px;
+  gap: 16px;
 }
 
 .logoArea {
   display: flex;
   align-items: center;
-  gap: 15px;
+  gap: 14px;
 }
 
 .circleLogo {
-  width: 45px;
-  height: 45px;
-  background-color: rgba(253, 119, 119, 0.278);
-  border-radius: 50%;
-  backdrop-filter: blur(4px);
+  width: 48px;
+  height: 48px;
+  background-color: rgba(255, 255, 255, 0.94);
+  border-radius: 12px;
+  padding: 4px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
+
 .circleLogo img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
 }
+
+.circleLogoFallback {
+  width: 48px;
+  height: 48px;
+  background-color: var(--login-accent);
+  color: #ffffff;
+  border-radius: 12px;
+  font-weight: 800;
+  font-size: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.titleBlock {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
 .title {
   color: #ffffff;
-  font-size: 24px;
+  font-size: 1.4rem;
   font-weight: 700;
   margin: 0;
-  letter-spacing: 0.5px;
-  opacity: 0.9;
+  letter-spacing: 0.2px;
+}
+
+.planBadge {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #ffffff;
+  background: color-mix(in srgb, var(--login-accent) 50%, rgba(15, 23, 42, 0.55));
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  padding: 3px 10px;
+  border-radius: 999px;
 }
 
 .nav {
   display: flex;
-  gap: 35px;
+  align-items: center;
+  gap: 12px;
 }
 
 .navLink {
-  color: #ffffff;
-  text-decoration: none;
-  font-size: 16px;
+  background: transparent;
+  border: none;
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 0.92rem;
   font-weight: 600;
-  opacity: 0.9;
+  padding: 8px 12px;
+  border-radius: 8px;
   cursor: pointer;
-  transition: opacity 0.2s ease;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .navLink:hover {
-  opacity: 1;
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.12);
 }
 
 /* ─── FORMULARIO CENTRAL ─── */
 .mainContent {
+  position: relative;
+  z-index: 1;
   flex: 1;
   display: flex;
   justify-content: center;
   align-items: center;
-  padding-bottom: 80px; /* Compensa el peso visual del header */
+  padding: 20px 16px 60px;
 }
 
 .form {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 25px;
+  gap: 18px;
   width: 100%;
-  max-width: 540px;
+  max-width: 440px;
+  background: rgba(255, 255, 255, 0.97);
+  padding: 32px 28px;
+  border-radius: 18px;
+  box-shadow: 0 24px 48px rgba(15, 23, 42, 0.28);
+  border-top: 4px solid var(--login-accent);
+  box-sizing: border-box;
+}
+
+.formHeader {
+  text-align: center;
+  margin-bottom: 4px;
+}
+
+.formTitle {
+  margin: 0;
+  font-size: 1.45rem;
+  font-weight: 800;
+  color: var(--login-primary);
+}
+
+.formSubtitle {
+  margin: 6px 0 0;
+  font-size: 0.86rem;
+  color: #64748b;
+}
+
+.fieldGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #334155;
+}
+
+.passwordWrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
 }
 
 .input {
   width: 100%;
-  padding: 16px 25px;
-  border-radius: 8px;
-  border: none;
+  padding: 13px 16px;
+  border-radius: 10px;
+  border: 1.5px solid #cbd5e1;
   background-color: #ffffff;
-  font-size: 16px;
-  color: #333333;
-  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.06), 0 4px 10px rgba(0, 0, 0, 0.04);
+  font-size: 0.95rem;
+  color: #0f172a;
   outline: none;
   box-sizing: border-box;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.passwordWrapper .input {
+  padding-right: 68px;
+}
+
+.input:focus {
+  border-color: var(--login-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--login-accent) 18%, transparent);
 }
 
 .input::placeholder {
-  color: #a0aec0;
-  font-weight: 400;
+  color: #94a3b8;
+}
+
+.togglePass {
+  position: absolute;
+  right: 10px;
+  background: transparent;
+  border: none;
+  color: #64748b;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 6px 8px;
+  border-radius: 6px;
+}
+
+.togglePass:hover {
+  color: var(--login-primary);
+  background: #f1f5f9;
 }
 
 .btnIngresar {
-  margin-top: 15px;
-  width: 160px;
-  padding: 12px 0;
-  border-radius: 25px;
+  margin-top: 6px;
+  width: 100%;
+  padding: 13px 0;
+  border-radius: 10px;
   border: none;
-  background-color: #484f75;
+  background-color: var(--login-primary);
   color: #ffffff;
-  font-size: 16px;
+  font-size: 0.98rem;
   font-weight: 700;
   cursor: pointer;
-  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.15);
-  transition: background-color 0.2s ease, transform 0.1s ease;
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.18);
+  transition: opacity 0.15s ease, transform 0.1s ease;
   text-align: center;
 }
 
-.btnIngresar:hover {
-  background-color: #3b4263;
+.btnIngresar:hover:not(:disabled) {
+  opacity: 0.92;
 }
 
-.btnIngresar:active {
-  transform: scale(0.98);
+.btnIngresar:active:not(:disabled) {
+  transform: scale(0.99);
+}
+
+.btnIngresar:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 /* ─── MENSAJE DE ERROR ─── */
 .errorMsg {
-  color: #ffe4e6;
-  background-color: rgba(225, 29, 72, 0.3);
-  padding: 10px 20px;
-  border-radius: 6px;
-  font-size: 14px;
+  color: #991b1b;
+  background-color: #fef2f2;
+  border: 1px solid #fecaca;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 0.85rem;
   font-weight: 600;
   width: 100%;
   text-align: center;
   box-sizing: border-box;
 }
 
-/* ──────────────────────────────────────────────
-   📱 SECCIÓN RESPONSIVA (MEDIA QUERIES)
-   ────────────────────────────────────────────── */
-
-/* tablet Tablets (Pantallas menores a 768px) */
 @media (max-width: 768px) {
   .header {
-    padding: 20px 30px; /* Reducimos márgenes del encabezado */
-  }
-  
-  .form {
-    max-width: 85%; /* El formulario toma una proporción lógica de la pantalla */
+    padding: 18px 24px;
   }
 }
 
-/* 📱 Celulares (Pantallas menores a 480px) */
 @media (max-width: 480px) {
   .header {
-    flex-direction: column; /* Apilamos el logo y los links verticalmente */
-    gap: 15px;
-    padding: 20px 16px;
+    flex-direction: column;
+    gap: 12px;
+    padding: 18px 16px;
     text-align: center;
   }
 
   .logoArea {
-    flex-direction: column; /* El circulo del logo y el título van uno abajo del otro */
+    flex-direction: column;
     gap: 8px;
   }
 
+  .titleBlock {
+    justify-content: center;
+  }
+
   .title {
-    font-size: 20px; /* Título un poco más compacto en celular */
+    font-size: 1.2rem;
   }
 
   .nav {
-    gap: 20px; /* Menos espacio entre los links de navegación */
+    gap: 8px;
   }
 
   .navLink {
-    font-size: 14px;
+    font-size: 0.85rem;
   }
 
   .mainContent {
-    padding: 0 16px 40px 16px; /* Ajustamos padding para dar espacio al teclado móvil */
-    align-items: flex-start;  /* Alinea el formulario más arriba para que no lo tape el teclado */
-    margin-top: 30px;
+    padding: 12px 14px 36px;
+    align-items: flex-start;
   }
 
   .form {
-    max-width: 100%; /* Toma todo el ancho disponible del contenedor */
-    gap: 18px;       /* Ajustamos los espacios internos */
+    padding: 24px 18px;
+    gap: 16px;
   }
 
   .input {
-    padding: 14px 18px; /* Inputs ligeramente más compactos en altura */
-    font-size: 15px;    /* Evita problemas de zoom automático en dispositivos móviles */
-  }
-
-  .btnIngresar {
-    width: 100%;       /* Botón a pantalla completa para que sea súper cómodo tocar con el pulgar */
-    border-radius: 10px; /* Combina mejor con la estética de los inputs */
-    padding: 14px 0;
+    padding: 13px 14px;
+    font-size: 16px;
   }
 }

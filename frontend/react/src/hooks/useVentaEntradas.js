@@ -1,48 +1,137 @@
 import { useState } from 'react';
 
-export const useVentaEntradas = () => {
+const PRECIOS_DEFAULT = {
+  local: 1000,
+  visitante: 2000,
+};
+
+export const useVentaEntradas = ({ club = null, plan = null } = {}) => {
   const [tipo, setTipo] = useState(null); // 'local' o 'visitante'
-  const [dni, setDni] = useState(''); // DNI o Nombre
+  const [dni, setDni] = useState('');
   const [cantidad, setCantidad] = useState(1);
   const [loading, setLoading] = useState(false);
   const [datosSocio, setDatosSocio] = useState(null);
+  const [error, setError] = useState(null);
 
-  const PRECIOS = { local: 1000, visitante: 2000 };
-  const api = "gentle-happiness-production-36b6.up.railway.app";
-  const locaApi = "http://localhost:3000";
-  const verificarSocio = async () => {
-    setLoading(true);
-    try {
-      // Simulación de llamado a tu API
-      const res = await fetch( `${api}/socios/buscar/${dni}` );
-      const data = await res.json();
-      if (data.valido) setDatosSocio(data);
-      else alert("Socio no encontrado o inactivo");
-    } catch (err) { alert("Error de red"); }
-    finally { setLoading(false); }
+  const apiUrl =
+    club?.apiUrl || club?.api_url || import.meta.env.VITE_API_URL || 'http://localhost:5000';
+  const planActivo = String(plan || club?.plan || 'AVANZADO').toUpperCase();
+  const permiteEntradas = planActivo !== 'BASICO';
+
+  const PRECIOS = {
+    local: Number(club?.preciosEntradas?.local ?? PRECIOS_DEFAULT.local),
+    visitante: Number(club?.preciosEntradas?.visitante ?? PRECIOS_DEFAULT.visitante),
   };
 
-  const procesarVenta = async (metodo) => {
-    const total = cantidad * PRECIOS[tipo];
-    const payload = { tipo, dni, cantidad, total, metodo };
+  const verificarSocio = async () => {
+    if (!dni.trim()) {
+      return { exito: false, mensaje: 'Ingresá un DNI para verificar.' };
+    }
 
+    setLoading(true);
+    setError(null);
     try {
-      setLoading(true);
-      await fetch(`${api}/ventas`, { method: 'POST', body: JSON.stringify(payload) });
-      
-      // Lógica de impresión (vía window.print o driver de impresora)
-      imprimirTicket(payload);
-      alert("Venta registrada con éxito");
-    } catch (e) {
-      alert("Error al procesar pago");
-    } finally { setLoading(false); }
+      const token = localStorage.getItem('token') || '';
+      const params = club?.slug ? `?club=${encodeURIComponent(club.slug)}` : '';
+      const res = await fetch(`${apiUrl}/socios/buscar/${dni.trim()}${params}`, {
+        headers: {
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+      });
+      const data = await res.json().catch(() => ({}));
+
+      if (res.ok && (data.valido || data.id || data.socio)) {
+        const socioInfo = data.socio || data;
+        setDatosSocio(socioInfo);
+        return { exito: true, socio: socioInfo };
+      }
+
+      setDatosSocio(null);
+      const msg = data.error || 'Socio no encontrado o inactivo.';
+      setError(msg);
+      return { exito: false, mensaje: msg };
+    } catch {
+      const msg = 'Error de red al verificar el socio.';
+      setError(msg);
+      return { exito: false, mensaje: msg };
+    } finally {
+      setLoading(false);
+    }
   };
 
   const imprimirTicket = (data) => {
-    // Aquí invocas la lógica de impresión de tu sistema buffet
-    console.log("Imprimiendo ticket...", data);
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+      window.dispatchEvent(new CustomEvent('ticket:imprimir', { detail: data }));
+    }
   };
 
-  return { tipo, setTipo, dni, setDni, cantidad, setCantidad, 
-           loading, datosSocio, PRECIOS, verificarSocio, procesarVenta };
+  const procesarVenta = async (metodo) => {
+    setError(null);
+
+    if (!permiteEntradas) {
+      const msg = 'La venta de entradas requiere Plan Intermedio o superior.';
+      setError(msg);
+      return { exito: false, mensaje: msg };
+    }
+
+    if (!tipo || !PRECIOS[tipo]) {
+      const msg = 'Seleccioná un tipo de entrada válido.';
+      setError(msg);
+      return { exito: false, mensaje: msg };
+    }
+
+    const total = Number(cantidad || 1) * PRECIOS[tipo];
+    const payload = {
+      tipo,
+      dni: dni.trim(),
+      cantidad: Number(cantidad || 1),
+      total,
+      metodo,
+      ...(club?.slug ? { club: club.slug } : {}),
+      ...(club?.id ? { club_id: club.id } : {}),
+    };
+
+    try {
+      setLoading(true);
+      const token = localStorage.getItem('token') || '';
+      const res = await fetch(`${apiUrl}/ventas`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify(payload),
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || 'Error al procesar la venta');
+      }
+
+      imprimirTicket(payload);
+      return { exito: true, data, ticket: payload };
+    } catch (err) {
+      const msg = err?.message || 'Error al procesar el pago.';
+      setError(msg);
+      return { exito: false, mensaje: msg };
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return {
+    tipo,
+    setTipo,
+    dni,
+    setDni,
+    cantidad,
+    setCantidad,
+    loading,
+    error,
+    datosSocio,
+    PRECIOS,
+    permiteEntradas,
+    verificarSocio,
+    procesarVenta,
+  };
 };

@@ -1,25 +1,108 @@
-import { useState } from 'react'; 
+import { useMemo, useState } from 'react';
 import styles from './listaSocios.module.css';
-import ModificarSocio from '../ModalModificarSocio/ModalModificarSocio'; 
+import ModificarSocio from '../ModalModificarSocio/ModalModificarSocio';
 import CardSocio from '../cardSocio/cardSocio';
 import ModalConfirmarEliminar from '../ModalConfirmarEliminar/ModalConfirmarEliminar';
 
-// Formatea el nombre visible del club (solo visual)
-function formatearClub(club) {
-  const c = (club || '').toLowerCase();
-  const normalizado = c === 'codeva' ? 'codeba' : c;
-  const mapa = {
-    codeba: 'CODEBA',
-    unap: 'UNAV',
-  };
-  if (!club) return 'Sin club';
-  return mapa[normalizado] || club;
+const PERMISOS_POR_PLAN = {
+  BASICO: {
+    etiqueta: 'Plan Básico',
+    verFicha: true,
+    editarSocio: false,
+    eliminarSocio: false,
+    controlAptos: false,
+    multidisciplina: false,
+  },
+  INTERMEDIO: {
+    etiqueta: 'Plan Intermedio',
+    verFicha: true,
+    editarSocio: true,
+    eliminarSocio: false,
+    controlAptos: true,
+    multidisciplina: true,
+  },
+  AVANZADO: {
+    etiqueta: 'Plan Avanzado',
+    verFicha: true,
+    editarSocio: true,
+    eliminarSocio: true,
+    controlAptos: true,
+    multidisciplina: true,
+  },
+};
+
+function normalizarClavePlan(planRaw) {
+  const clave = String(planRaw || 'AVANZADO')
+    .trim()
+    .toUpperCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+
+  if (['BASIC', 'BASICO', 'INICIAL', 'STARTER'].includes(clave)) return 'BASICO';
+  if (['INTERMEDIO', 'MEDIO', 'PRO', 'PLUS'].includes(clave)) return 'INTERMEDIO';
+  return 'AVANZADO';
 }
 
-// Normaliza la disciplina (misma lógica que en el panel de filtros)
+function resolverFuncionesPlan(club = {}, planProp = null) {
+  const codigo = normalizarClavePlan(
+    planProp || club.plan || club.plan_nombre || club.tipo_plan || 'AVANZADO'
+  );
+  const base = PERMISOS_POR_PLAN[codigo] || PERMISOS_POR_PLAN.AVANZADO;
+
+  const custom =
+    club.funciones_plan ||
+    club.funcionesPlan ||
+    club.features ||
+    club.permisos_plan ||
+    null;
+
+  if (Array.isArray(custom)) {
+    const set = new Set(custom.map((item) => String(item).toLowerCase()));
+    return {
+      codigo,
+      etiqueta: base.etiqueta,
+      verFicha: true,
+      editarSocio: set.has('editar_socio') || set.has('socios_edicion') || base.editarSocio,
+      eliminarSocio: set.has('eliminar_socio') || set.has('socios_baja') || base.eliminarSocio,
+      controlAptos: set.has('control_aptos') || set.has('aptos') || base.controlAptos,
+      multidisciplina: set.has('disciplinas') || base.multidisciplina,
+    };
+  }
+
+  if (custom && typeof custom === 'object') {
+    return {
+      codigo,
+      etiqueta: base.etiqueta,
+      verFicha: custom.verFicha ?? true,
+      editarSocio: custom.editarSocio ?? custom.editar_socio ?? base.editarSocio,
+      eliminarSocio: custom.eliminarSocio ?? custom.eliminar_socio ?? base.eliminarSocio,
+      controlAptos: custom.controlAptos ?? custom.control_aptos ?? base.controlAptos,
+      multidisciplina: custom.multidisciplina ?? base.multidisciplina,
+    };
+  }
+
+  return {
+    codigo,
+    ...base,
+  };
+}
+
+function formatearNombreClub(socio, clubActivo) {
+  if (clubActivo?.nombre) return clubActivo.nombre;
+  if (socio?.club_nombre) return socio.club_nombre;
+  if (socio?.club && typeof socio.club === 'object') {
+    return socio.club.nombre || 'Institución';
+  }
+  if (typeof socio?.club === 'string' && socio.club.trim()) {
+    return socio.club.trim();
+  }
+  return 'Institución';
+}
+
 function normalizarDisciplina(disciplina) {
   if (!disciplina) return null;
-  const sinAcentos = disciplina
+  const texto = typeof disciplina === 'object' ? disciplina.nombre || '' : String(disciplina);
+  const sinAcentos = texto
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
@@ -29,26 +112,72 @@ function normalizarDisciplina(disciplina) {
   if (sinAcentos === 'gimnasio') return 'Gimnasio';
   if (sinAcentos === 'newcom') return 'Newcom';
   if (sinAcentos === 'ninguno' || sinAcentos === '') return null;
-  return disciplina;
+  return texto;
 }
 
-// 🌟 SOLUCIÓN: Añadimos `= []` por defecto por si 'socios' llega indefinido
-export default function ListaSocios({ socios = [], onEliminarSocio }) {
+export default function ListaSocios({
+  socios = [],
+  club = {},
+  plan = null,
+  onEliminarSocio,
+  onRefrescar,
+  onSolicitarUpgrade,
+}) {
   const [socioAEditar, setSocioAEditar] = useState(null);
   const [modalAbierto, setModalAbierto] = useState(false);
   const [socioSeleccionado, setSocioSeleccionado] = useState(null);
-
-  // Estado para el modal de confirmación de eliminar
   const [socioAEliminar, setSocioAEliminar] = useState(null);
   const [eliminando, setEliminando] = useState(false);
+  const [avisoAccion, setAvisoAccion] = useState(null);
 
-  const handleRefrescarDatos = () => {
-    window.location.reload();
+  const funciones = useMemo(() => resolverFuncionesPlan(club, plan), [club, plan]);
+
+  const colorPrimario = club.colorPrimario || club.color_primario || '#0f172a';
+  const colorSecundario = club.colorSecundario || club.color_secundario || '#334155';
+  const colorAcento = club.colorAcento || club.color_acento || '#0d9488';
+  const logoClub = club.logoUrl || club.logo_url || '';
+
+  const estiloTema = {
+    '--list-primary': colorPrimario,
+    '--list-secondary': colorSecundario,
+    '--list-accent': colorAcento,
   };
 
-  const manejarClickNombre = (socio) => {
-    setSocioSeleccionado(socio); 
-    setModalAbierto(true);       
+  const handleRefrescarDatos = () => {
+    if (typeof onRefrescar === 'function') {
+      onRefrescar();
+    } else {
+      window.location.reload();
+    }
+  };
+
+  const manejarVerFicha = (socio) => {
+    setSocioSeleccionado(socio);
+    setModalAbierto(true);
+  };
+
+  const manejarEditar = (socio) => {
+    if (!funciones.editarSocio) {
+      setAvisoAccion({
+        tipo: 'plan',
+        texto: `La edición de socios requiere Plan Intermedio o superior (actual: ${funciones.etiqueta}).`,
+      });
+      return;
+    }
+    setAvisoAccion(null);
+    setSocioAEditar(socio);
+  };
+
+  const manejarSolicitarEliminar = (socio) => {
+    if (!funciones.eliminarSocio) {
+      setAvisoAccion({
+        tipo: 'plan',
+        texto: `La baja de socios está disponible en Plan Avanzado (actual: ${funciones.etiqueta}).`,
+      });
+      return;
+    }
+    setAvisoAccion(null);
+    setSocioAEliminar(socio);
   };
 
   const confirmarEliminar = async () => {
@@ -59,101 +188,201 @@ export default function ListaSocios({ socios = [], onEliminarSocio }) {
 
     if (resultado?.exito) {
       setSocioAEliminar(null);
+      setAvisoAccion({
+        tipo: 'ok',
+        texto: 'Socio eliminado correctamente.',
+      });
     } else {
-      alert(`❌ No se pudo eliminar: ${resultado?.error || 'Error desconocido'}`);
+      setAvisoAccion({
+        tipo: 'error',
+        texto: `No se pudo eliminar: ${resultado?.error || 'Error desconocido'}`,
+      });
     }
   };
 
+  const listaSegura = Array.isArray(socios) ? socios : [];
+
   return (
-    <div className={styles.contenedorTabla}>
-      <h3 className={styles.titulo}>Todos los socios</h3>
+    <div className={styles.contenedorTabla} style={estiloTema}>
+      <div className={styles.headerTabla}>
+        <div className={styles.tituloGrupo}>
+          {logoClub ? (
+            <img src={logoClub} alt="" className={styles.logoMini} />
+          ) : null}
+          <div>
+            <h3 className={styles.titulo}>Padrón de Socios</h3>
+            <span className={styles.subtitulo}>
+              {listaSegura.length}{' '}
+              {listaSegura.length === 1 ? 'socio registrado' : 'socios registrados'}
+            </span>
+          </div>
+        </div>
 
-      <table className={styles.tabla}>
-        <thead>
-          <tr className={styles.encabezado}>
-            <th>Nombre y Apellido</th>
-            <th>DNI / Ingreso</th>
-            <th>Club</th>
-            <th>Disciplina</th>
-            <th>Phone Number</th>
-            <th>Email</th>
-            <th>Estado</th>
-            <th className={styles.colAccion}>Modificar</th>
-            <th>Acciones</th>
-          </tr>
-        </thead>
-        <tbody>
-          {/* 🌟 SOLUCIÓN: Agregamos el signo '?' para asegurar que no rompa si aún no hay datos */}
-          {socios?.map((socio) => {
-            // 🌟 CORREGIDO: Normalizamos el texto del estado para evitar fallas de tipeo
-            const estadoActual = (socio.estado_dinamico || socio.estado || '').toUpperCase();
-            
-            // Evaluamos con un OR (||) si califica como cuota al día
-            const cuotaAlDia = estadoActual === 'HABILITADO' || estadoActual === 'AL DIA' || estadoActual === 'AL DÍA';
+        <span className={styles.badgePlan}>{funciones.etiqueta}</span>
+      </div>
 
-            // 🌟 CONDICIÓN ABSOLUTA: Cuota paga Y ambos aptos aprobados (booleanos puros)
-            const todoEnRegla = cuotaAlDia && socio.apto_medico && socio.apto_comportamiento;
+      {avisoAccion && (
+        <div
+          role="status"
+          className={`${styles.bannerAviso} ${
+            avisoAccion.tipo === 'error'
+              ? styles.bannerError
+              : avisoAccion.tipo === 'ok'
+              ? styles.bannerOk
+              : styles.bannerPlan
+          }`}
+        >
+          <span>{avisoAccion.texto}</span>
+          <div className={styles.bannerAcciones}>
+            {avisoAccion.tipo === 'plan' && typeof onSolicitarUpgrade === 'function' && (
+              <button
+                type="button"
+                className={styles.btnUpgradeMini}
+                onClick={() => onSolicitarUpgrade(funciones.codigo)}
+              >
+                Mejorar plan
+              </button>
+            )}
+            <button
+              type="button"
+              className={styles.btnCerrarAviso}
+              onClick={() => setAvisoAccion(null)}
+              aria-label="Cerrar aviso"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+      )}
 
-            return (
-              <tr key={socio.id} className={styles.fila}>
-                <td className={styles.nombre}>
-                  <strong>{socio.nombre_apellido || 'Sin Nombre'}</strong>
-                </td>
-                
-                <td>{socio.dni}</td>
+      <div className={styles.scrollTabla}>
+        <table className={styles.tabla}>
+          <thead>
+            <tr className={styles.encabezado}>
+              <th>Nombre y Apellido</th>
+              <th>DNI / N° Socio</th>
+              <th>Institución</th>
+              {funciones.multidisciplina && <th>Disciplina</th>}
+              <th>Teléfono</th>
+              <th>Email</th>
+              <th>Estado</th>
+              <th className={styles.colAccion}>Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            {listaSegura.map((socio) => {
+              const estadoActual = String(
+                socio.estado_dinamico || socio.estado || ''
+              ).toUpperCase();
 
-                <td>
-                  <span className={styles.clubBadge}>{formatearClub(socio.club)}</span>
-                </td>
+              const cuotaAlDia =
+                estadoActual === 'HABILITADO' ||
+                estadoActual === 'AL DIA' ||
+                estadoActual === 'AL DÍA';
 
-                <td>{normalizarDisciplina(socio.disciplina) || 'Sin disciplina'}</td>
+              const aptosOk =
+                Boolean(socio.apto_medico ?? socio.aptoMedico) &&
+                Boolean(socio.apto_comportamiento ?? socio.aptoComportamiento);
 
-                <td>{socio.telefono || socio.phone_number || 'Sin Teléfono'}</td>
-                
-                {/* 🌟 TIP: Corregido para que lea 'mail' o 'email' correctamente */}
-                <td>{socio.mail || socio.email || 'No registrado'}</td>
-                
-                {/* Muestra dinámicamente el estado real del semáforo */}
-                <td style={{ fontWeight: '600', color: todoEnRegla ? '#2ecc71' : '#e74c3c' }}>
-                  {todoEnRegla ? 'Al día' : 'Incompleto / Vencido'}
-                </td>
+              const todoEnRegla = funciones.controlAptos
+                ? cuotaAlDia && aptosOk
+                : cuotaAlDia;
 
-                {/* Botón Modificar */}
-                <td className={styles.colAccion}>
-                  <button
-                    className={`${styles.btnModificar} ${todoEnRegla ? styles.btnAlDia : styles.btnVencido}`}
-                    onClick={() => setSocioAEditar(socio)}
-                  >
-                    Modificar
-                  </button>
-                </td>
+              return (
+                <tr key={socio.id} className={styles.fila}>
+                  <td className={styles.nombre}>
+                    <strong>{socio.nombre_apellido || socio.nombre || 'Sin Nombre'}</strong>
+                  </td>
 
-                {/* Botones Ver + Eliminar */}
-                <td>
-                  <div className={styles.accionesCelda}>
-                    <button
-                      className={`${styles.btnModificar} ${todoEnRegla ? styles.btnAlDia : styles.btnVencido}`}
-                      onClick={() => manejarClickNombre(socio)}
+                  <td>
+                    <div className={styles.docCell}>
+                      <span>{socio.dni || '---'}</span>
+                      {socio.numero_socio ? (
+                        <small className={styles.numSocio}>{socio.numero_socio}</small>
+                      ) : null}
+                    </div>
+                  </td>
+
+                  <td>
+                    <span className={styles.clubBadge}>
+                      {formatearNombreClub(socio, club)}
+                    </span>
+                  </td>
+
+                  {funciones.multidisciplina && (
+                    <td>{normalizarDisciplina(socio.disciplina) || 'Sin disciplina'}</td>
+                  )}
+
+                  <td>{socio.telefono || socio.phone_number || 'Sin teléfono'}</td>
+
+                  <td>{socio.email || socio.mail || 'No registrado'}</td>
+
+                  <td>
+                    <span
+                      className={`${styles.estadoPill} ${
+                        todoEnRegla ? styles.estadoOk : styles.estadoAlerta
+                      }`}
                     >
-                      Ver
-                    </button>
-                    <button
-                      className={styles.btnEliminarFila}
-                      onClick={() => setSocioAEliminar(socio)}
-                      title="Eliminar socio"
-                    >
-                      🗑️
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+                      {todoEnRegla
+                        ? 'Al día'
+                        : funciones.controlAptos
+                        ? 'Incompleto / Vencido'
+                        : 'Cuota vencida'}
+                    </span>
+                  </td>
 
-      {/* 🌟 SOLUCIÓN: También protegemos la lectura del length */}
-      {(socios?.length === 0 || !socios) && (
+                  <td className={styles.colAccion}>
+                    <div className={styles.accionesCelda}>
+                      <button
+                        type="button"
+                        className={`${styles.btnAccion} ${styles.btnVer}`}
+                        onClick={() => manejarVerFicha(socio)}
+                      >
+                        Ver
+                      </button>
+
+                      <button
+                        type="button"
+                        className={`${styles.btnAccion} ${
+                          todoEnRegla ? styles.btnAlDia : styles.btnVencido
+                        } ${!funciones.editarSocio ? styles.btnBloqueado : ''}`}
+                        onClick={() => manejarEditar(socio)}
+                        title={
+                          funciones.editarSocio
+                            ? 'Modificar datos del socio'
+                            : `Disponible desde Plan Intermedio`
+                        }
+                      >
+                        Modificar
+                      </button>
+
+                      {onEliminarSocio && (
+                        <button
+                          type="button"
+                          className={`${styles.btnEliminarFila} ${
+                            !funciones.eliminarSocio ? styles.btnBloqueado : ''
+                          }`}
+                          onClick={() => manejarSolicitarEliminar(socio)}
+                          title={
+                            funciones.eliminarSocio
+                              ? 'Eliminar socio'
+                              : 'Disponible en Plan Avanzado'
+                          }
+                          aria-label={`Eliminar a ${socio.nombre_apellido || 'socio'}`}
+                        >
+                          🗑️
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      {listaSegura.length === 0 && (
         <p className={styles.sinDatos}>
           No se encontraron socios con los filtros aplicados.
         </p>
@@ -162,19 +391,22 @@ export default function ListaSocios({ socios = [], onEliminarSocio }) {
       {socioAEditar && (
         <ModificarSocio
           socio={socioAEditar}
-          onClose={() => setSocioAEditar(null)} 
+          club={club}
+          onClose={() => setSocioAEditar(null)}
           onSocioActualizado={handleRefrescarDatos}
         />
       )}
-      
-      <CardSocio 
-        isOpen={modalAbierto} 
-        onClose={() => setModalAbierto(false)} 
-        socio={socioSeleccionado} 
+
+      <CardSocio
+        isOpen={modalAbierto}
+        onClose={() => setModalAbierto(false)}
+        socio={socioSeleccionado}
+        club={club}
       />
 
       <ModalConfirmarEliminar
         socio={socioAEliminar}
+        club={club}
         eliminando={eliminando}
         onCancelar={() => setSocioAEliminar(null)}
         onConfirmar={confirmarEliminar}

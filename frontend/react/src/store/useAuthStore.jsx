@@ -1,99 +1,193 @@
-import { createContext, useContext, useState } from 'react';
+import { createContext, useContext, useState, useCallback, useMemo } from 'react';
 
-// 1. Creamos el contexto global
-const AuthContext = createContext();
+const AuthContext = createContext(null);
 
-// 2. Creamos el Proveedor que envolverá a la aplicación
-export function AuthProvider({ children }) {
-  const [user, setUser] = useState(() => {
-    const savedUser = localStorage.getItem('user');
-    return savedUser ? JSON.parse(savedUser) : null;
-  });
-  
-  const [token, setToken] = useState(() => localStorage.getItem('token'));
-  const [error, setError] = useState(null);
-
-  const login = async (email, password) => {
-    setError(null);
-    
-    // Definimos las URLs posibles: primero la de la variable de entorno, y luego la de respaldo local
-    const urlsAProbar = [];
-    if (import.meta.env.VITE_API_URL) {
-      urlsAProbar.push(`${import.meta.env.VITE_API_URL}/login`);
-    }
-    // Ruta de respaldo para desarrollo local o si no está definida la variable
-    urlsAProbar.push('http://localhost:5000/login');
-
-    let response = null;
-    let data = null;
-
-    // Intentamos secuencialmente con las rutas disponibles
-    for (const url of urlsAProbar) {
-      try {
-        const res = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, password }),
-        });
-        
-        // Si el servidor responde (incluso con error 401/404 de credenciales), tomamos la respuesta
-        if (res.status !== 404 && res.status !== 0) {
-          response = res;
-          break;
-        }
-      } catch (err) {
-        // Si hay un fallo de red (servidor apagado), continúa con la siguiente opción
-        console.warn(`No se pudo conectar a ${url}, probando siguiente opción...`);
-      }
-    }
-
-    if (!response) {
-      setError('No se pudo establecer conexión con el servidor.');
-      return false;
-    }
-
-    try {
-      data = await response.json();
-    } catch (e) {
-      throw new Error('Error al interpretar la respuesta del servidor.');
-    }
-
-    if (!response.ok) {
-      setError(data.error || 'Error al iniciar sesión');
-      return false;
-    }
-
-    console.log("Respuesta completa del Backend Flask:", data);
-
-    // Guardamos físicamente
-    localStorage.setItem('token', data.token);
-    localStorage.setItem('user', JSON.stringify(data.usuario || data.user));
-    
-    // Actualizamos el estado GLOBAL
-    setToken(data.token);
-    setUser(data.usuario || data.user);
-    return true;
-  };
-
-  const logout = () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
-    setToken(null);
-    setUser(null);
-  };
-
-  // Verificación de seguridad integrada
-  // ⚠️ ATENCIÓN: Asegurate de que en tu base de datos el campo sea 'rol' (en minúscula) y que devuelva 'admin' o 'recepcionista'
-  const estaAutenticado = !!token && (user?.rol === 'admin' || user?.rol === 'recepcionista' || user?.role === 'admin');
-
-  return (
-    <AuthContext.Provider value={{ user, token, error, login, logout, estaAutenticado }}>
-      {children}
-    </AuthContext.Provider>
-  );
+function leerJsonLocal(clave, fallback = null) {
+  if (typeof window === 'undefined') return fallback;
+  try {
+    const raw = window.localStorage.getItem(clave);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
 }
 
-// 3. El hook sigue exportándose igual para no romper tus otros archivos
+function normalizarPlan(planRaw) {
+  if (!planRaw) return 'AVANZADO';
+  const clave = String(planRaw)
+    .trim()
+    .toUpperCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+
+  if (['BASIC', 'BASICO', 'INICIAL', 'STARTER'].includes(clave)) return 'BASICO';
+  if (['INTERMEDIO', 'MEDIO', 'PRO', 'PLUS'].includes(clave)) return 'INTERMEDIO';
+  return 'AVANZADO';
+}
+
+export function AuthProvider({ children, clubInicial = null, planInicial = null }) {
+  const [user, setUser] = useState(() => leerJsonLocal('user', null));
+  const [token, setToken] = useState(() =>
+    typeof window !== 'undefined' ? window.localStorage.getItem('token') : null
+  );
+  const [club, setClubState] = useState(() => {
+    if (clubInicial && typeof clubInicial === 'object') return clubInicial;
+    return leerJsonLocal('club_activo', null) || leerJsonLocal('club', null);
+  });
+  const [plan, setPlanState] = useState(() =>
+    normalizarPlan(
+      planInicial ||
+        clubInicial?.plan ||
+        clubInicial?.plan_nombre ||
+        (typeof window !== 'undefined' ? window.localStorage.getItem('plan') : null) ||
+        'AVANZADO'
+    )
+  );
+  const [error, setError] = useState(null);
+
+  const setClub = useCallback((nuevoClub) => {
+    setClubState(nuevoClub);
+    if (typeof window === 'undefined') return;
+    if (nuevoClub && typeof nuevoClub === 'object') {
+      window.localStorage.setItem('club_activo', JSON.stringify(nuevoClub));
+      if (nuevoClub.plan || nuevoClub.plan_nombre) {
+        const normalizado = normalizarPlan(nuevoClub.plan || nuevoClub.plan_nombre);
+        setPlanState(normalizado);
+        window.localStorage.setItem('plan', normalizado);
+      }
+    } else {
+      window.localStorage.removeItem('club_activo');
+    }
+  }, []);
+
+  const setPlan = useCallback((nuevoPlan) => {
+    const normalizado = normalizarPlan(nuevoPlan);
+    setPlanState(normalizado);
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem('plan', normalizado);
+    }
+  }, []);
+
+  const login = useCallback(
+    async (email, password, clubSlugParam = null) => {
+      setError(null);
+
+      const apiBase =
+        club?.apiUrl || club?.api_url || import.meta.env.VITE_API_URL || '';
+      const urlsAProbar = [];
+      if (apiBase) {
+        urlsAProbar.push(`${apiBase}/login`);
+      }
+      urlsAProbar.push('http://localhost:5000/login');
+
+      let response = null;
+
+      for (const url of urlsAProbar) {
+        try {
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              email,
+              password,
+              ...((clubSlugParam || club?.slug)
+                ? { club: clubSlugParam || club.slug }
+                : {}),
+            }),
+          });
+
+          if (res.status !== 404 && res.status !== 0) {
+            response = res;
+            break;
+          }
+        } catch {
+          // Continúa con la siguiente URL candidata
+        }
+      }
+
+      if (!response) {
+        setError('No se pudo establecer conexión con el servidor.');
+        return false;
+      }
+
+      let data = null;
+      try {
+        data = await response.json();
+      } catch {
+        setError('Error al interpretar la respuesta del servidor.');
+        return false;
+      }
+
+      if (!response.ok) {
+        setError(data?.error || 'Error al iniciar sesión');
+        return false;
+      }
+
+      const usuarioRecibido = data.usuario || data.user || null;
+      const tokenRecibido = data.token || null;
+      const clubRecibido = data.club || club || null;
+      const planRecibido = normalizarPlan(
+        data.plan ||
+          clubRecibido?.plan ||
+          clubRecibido?.plan_nombre ||
+          plan ||
+          'AVANZADO'
+      );
+
+      if (typeof window !== 'undefined') {
+        if (tokenRecibido) window.localStorage.setItem('token', tokenRecibido);
+        if (usuarioRecibido) {
+          window.localStorage.setItem('user', JSON.stringify(usuarioRecibido));
+        }
+        if (clubRecibido) {
+          window.localStorage.setItem('club_activo', JSON.stringify(clubRecibido));
+        }
+        window.localStorage.setItem('plan', planRecibido);
+      }
+
+      setToken(tokenRecibido);
+      setUser(usuarioRecibido);
+      if (clubRecibido) setClubState(clubRecibido);
+      setPlanState(planRecibido);
+      return true;
+    },
+    [club, plan]
+  );
+
+  const logout = useCallback(() => {
+    if (typeof window !== 'undefined') {
+      window.localStorage.removeItem('token');
+      window.localStorage.removeItem('user');
+      window.localStorage.removeItem('role');
+    }
+    setToken(null);
+    setUser(null);
+  }, []);
+
+  const rol = String(user?.rol || user?.role || '').toLowerCase().trim();
+  const estaAutenticado =
+    Boolean(token) &&
+    (rol === 'admin' || rol === 'administrador' || rol === 'recepcionista' || Boolean(user));
+
+  const value = useMemo(
+    () => ({
+      user,
+      token,
+      club,
+      setClub,
+      plan,
+      setPlan,
+      error,
+      login,
+      logout,
+      estaAutenticado,
+    }),
+    [user, token, club, setClub, plan, setPlan, error, login, logout, estaAutenticado]
+  );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
 export function useAuthStore() {
   return useContext(AuthContext);
 }

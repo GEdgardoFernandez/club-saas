@@ -1,57 +1,87 @@
 import { useState, useEffect } from 'react';
 
-export function useAuth() {
+function decodificarJwt(token) {
+  const partes = String(token || '').split('.');
+  if (partes.length < 2) throw new Error('Token inválido');
+  const base64Url = partes[1];
+  const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+  const jsonPayload = decodeURIComponent(
+    window
+      .atob(base64)
+      .split('')
+      .map((c) => `%${(`00${c.charCodeAt(0).toString(16)}`).slice(-2)}`)
+      .join('')
+  );
+  return JSON.parse(jsonPayload);
+}
+
+export function useAuth(club = null, planProp = null) {
   const [authState, setAuthState] = useState({
     isAdmin: false,
     user: null,
-    loading: true
+    plan: planProp || club?.plan || 'AVANZADO',
+    loading: true,
   });
 
   useEffect(() => {
     const verificarAutenticacion = () => {
       const token = localStorage.getItem('token');
-      
+
       if (!token) {
-        setAuthState({ isAdmin: false, user: null, loading: false });
+        setAuthState({
+          isAdmin: false,
+          user: null,
+          plan: planProp || club?.plan || 'BASICO',
+          loading: false,
+        });
         return;
       }
 
       try {
-        // Decodificación segura nativa del JWT
-        const base64Url = token.split('.')[1];
-        const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
-        const payload = JSON.parse(window.atob(base64));
-        
-        // Limpieza estricta de strings para evitar espacios fantasmas como "administrador "
-        const rolUsuario = payload.role ? payload.role.toLowerCase().trim() : 'recepcionista';
-        const nombreUsuario = payload.sub ? payload.sub.toLowerCase().trim() : ''; 
+        const payload = decodificarJwt(token);
+        const rolUsuario = payload.role
+          ? String(payload.role).toLowerCase().trim()
+          : 'recepcionista';
+        const nombreUsuario = payload.sub ? String(payload.sub).trim() : '';
+        const esAdmin =
+          rolUsuario === 'admin' ||
+          rolUsuario === 'administrador' ||
+          nombreUsuario.toLowerCase() === 'administrador';
 
-        // Regla de negocio centralizada para definir quién es Admin
-        const esAdmin = rolUsuario === 'admin' || rolUsuario === 'administrador' || nombreUsuario === 'administrador';
+        const planActivo = String(
+          planProp ||
+            payload.plan ||
+            club?.plan ||
+            club?.plan_nombre ||
+            'AVANZADO'
+        ).toUpperCase();
 
         setAuthState({
           isAdmin: esAdmin,
           user: {
-            id: payload.user_id,
+            id: payload.user_id ?? payload.id ?? null,
             username: nombreUsuario,
-            role: rolUsuario
+            role: rolUsuario,
+            club: payload.club || club?.slug || null,
           },
-          loading: false
+          plan: planActivo,
+          loading: false,
         });
       } catch (error) {
-        console.error("Error crítico decodificando el token de seguridad:", error);
-        setAuthState({ isAdmin: false, user: null, loading: false });
+        console.error('Error decodificando el token de seguridad:', error);
+        setAuthState({
+          isAdmin: false,
+          user: null,
+          plan: planProp || club?.plan || 'BASICO',
+          loading: false,
+        });
       }
     };
 
     verificarAutenticacion();
-    
-    // Opcional: Escuchar si el token cambia en otra pestaña/ventana del navegador
     window.addEventListener('storage', verificarAutenticacion);
     return () => window.removeEventListener('storage', verificarAutenticacion);
-  }, []);
+  }, [club?.plan, club?.plan_nombre, club?.slug, planProp]);
 
   return authState;
 }
-
-// forzar rebuildgit 

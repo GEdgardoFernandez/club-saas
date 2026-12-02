@@ -1,52 +1,279 @@
 .overlay {
+  --prof-primary: #0f172a;
+  --prof-secondary: #334155;
+  --prof-accent: #0284c7;
+
   position: fixed;
-  top: 0; left: 0; right: 0; bottom: 0;
-  background: rgba(0,0,0,0.5);
+  inset: 0;
+  background: rgba(15, 23, 42, 0.58);
   display: flex;
   justify-content: center;
   align-items: center;
-  z-index: 2000; /* Aseguramos que tape todo como los demás modales */
-  backdrop-filter: blur(4px); /* Mantenemos la coherencia visual con blur */
+  z-index: 2000;
+  backdrop-filter: blur(5px);
+  padding: 16px;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
 
 .modal {
-  background: white;
-  padding: 20px;
-  border-radius: 8px;
-  width: 400px;
-  max-width: 100%; /* Evita desbordes antes de la media query */
+  position: relative;
+  overflow: hidden;
+  background: #ffffff;
+  border-radius: 18px;
+  border: 1px solid #e2e8f0;
+  width: 100%;
+  max-width: 440px;
   box-sizing: border-box;
+  box-shadow: 0 24px 48px -12px rgba(15, 23, 42, 0.24);
+}
+
+.topAccent {
+  height: 5px;
+  width: 100%;
+  background: linear-gradient(90deg, var(--prof-primary), var(--prof-accent));
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 18px 22px 14px;
+  border-bottom: 1px solid #e2e8f0;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--prof-accent) 7%, #ffffff) 0%,
+    #f8fafc 100%
+  );
+}
+
+.clubTag {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  background: color-mix(in srgb, var(--prof-accent) 12%, #ffffff);
+  border: 1px solid color-mix(in srgb, var(--prof-accent) 28%, transparent);
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--prof-primary);
+  margin-bottom: 6px;
+}
+
+.clubLogo {
+  width: 15px;
+  height: 15px;
+  object-fit: contain;
+  border-radius: 3px;
+}
+
+.planPill {
+  font-size: 0.68rem;
+  background: #f1f5f9;
+  color: var(--prof-secondary);
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+
+.header h2 {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--prof-primary);
+}
+
+.subtitulo {
+  margin: 3px 0 0;
+  font-size: 0.82rem;
+  color: #64748b;
+}
+
+.btnCerrarTop {
+  background: transparent;
+  border: none;
+  font-size: 1.05rem;
+  color: #64748b;
+  cursor: pointer;
+  padding: 6px 8px;
+  border-radius: 9px;
+  line-height: 1;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.btnCerrarTop:hover:not(:disabled) {
+  background: #e2e8f0;
+  color: var(--prof-primary);
+}
+
+.avisoPlan {
+  margin: 14px 22px 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #92400e;
+  font-size: 0.82rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.btnUpgrade {
+  border: none;
+  background: var(--prof-primary);
+  color: #ffffff;
+  font-size: 0.76rem;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.errorMessage {
+  margin: 14px 22px 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+  font-size: 0.84rem;
+  font-weight: 500;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 22px 22px;
+}
+
+.filaDoble {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.campo label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #334155;
+}
+
+.campo input,
+.campo select {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1.5px solid #cbd5e1;
+  font-size: 0.9rem;
+  color: #0f172a;
+  background: #ffffff;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.campo input:focus,
+.campo select:focus {
+  outline: none;
+  border-color: var(--prof-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--prof-accent) 18%, transparent);
 }
 
 .buttons {
   display: flex;
-  justify-content: space-between;
-  margin-top: 20px;
-  gap: 10px; /* Evita que los botones se peguen si el contenido crece */
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 8px;
+  padding-top: 14px;
+  border-top: 1px solid #e2e8f0;
 }
 
-/* ──────────────────────────────────────────────
-   📱 SECCIÓN RESPONSIVA (MEDIA QUERIES)
-   ────────────────────────────────────────────── */
+.btnCancelar,
+.btnGuardar {
+  border: none;
+  padding: 10px 16px;
+  border-radius: 10px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, opacity 0.15s ease;
+}
 
-/* 📱 Celulares y Pantallas Chicas (Menores a 440px) */
-@media (max-width: 440px) {
+.btnCancelar {
+  background: #f1f5f9;
+  color: #334155;
+  border: 1px solid #cbd5e1;
+}
+
+.btnCancelar:hover:not(:disabled) {
+  background: #e2e8f0;
+}
+
+.btnGuardar {
+  background: var(--prof-primary);
+  color: #ffffff;
+}
+
+.btnGuardar:hover:not(:disabled) {
+  opacity: 0.92;
+}
+
+.btnCancelar:disabled,
+.btnGuardar:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+@media (max-width: 480px) {
   .modal {
-    width: 100%;       /* Toma todo el ancho disponible */
-    margin: 0 16px;    /* Deja una luz limpia a los costados del celu */
-    padding: 20px 16px; /* Ajustamos levemente el colchón interno */
+    border-radius: 14px;
+  }
+
+  .header {
+    padding: 16px 16px 12px;
+  }
+
+  .avisoPlan,
+  .errorMessage {
+    margin: 12px 16px 0;
+  }
+
+  .form {
+    padding: 14px 16px 18px;
+    gap: 12px;
+  }
+
+  .filaDoble {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .campo input,
+  .campo select {
+    padding: 12px;
+    font-size: 16px;
+  }
+
+  .avisoPlan {
+    flex-direction: column;
+    align-items: flex-start;
   }
 
   .buttons {
-    flex-direction: column-reverse; /* El botón de guardar/crear arriba y cancelar abajo */
-    gap: 10px;                     /* Separación vertical cómoda para los dedos */
-    margin-top: 24px;
+    flex-direction: column-reverse;
+    gap: 8px;
+    margin-top: 12px;
   }
 
-  /* 💡 Tip: Si usás etiquetas genéricas de botón adentro de .buttons, 
-     esto los va a acomodar automáticamente a pantalla completa */
-  .buttons button,
-  .buttons :global(.btn) { 
+  .buttons button {
     width: 100%;
     padding: 12px;
     text-align: center;

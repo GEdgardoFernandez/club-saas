@@ -1,53 +1,152 @@
 .contenedor {
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-  max-width: 1000px;
+  --fin-primary: #0f172a;
+  --fin-secondary: #334155;
+  --fin-accent: #14b8a6;
+
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  max-width: 1040px;
   margin: 0 auto;
   padding: 0 1rem 3rem;
+  color: var(--fin-primary);
 }
 
-/* ── Selector de club ── */
+.topBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-top: 4px solid var(--fin-primary);
+  border-radius: 16px;
+  padding: 1.1rem 1.4rem;
+  margin-bottom: 1.25rem;
+  box-shadow: 0 6px 20px -10px rgba(15, 23, 42, 0.12);
+}
+
+.identidadClub {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.logoClub {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+  border-radius: 10px;
+  padding: 4px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+
+.tituloPanel {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--fin-primary);
+}
+
+.subtituloPanel {
+  font-size: 0.82rem;
+  color: #64748b;
+}
+
+.accionesTop {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.badgePlan {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--fin-accent) 16%, #ffffff);
+  color: var(--fin-primary);
+  border: 1px solid color-mix(in srgb, var(--fin-accent) 45%, transparent);
+}
+
+.btnExportar {
+  border: 1px solid var(--fin-primary);
+  background: var(--fin-primary);
+  color: #ffffff;
+  font-size: 0.82rem;
+  font-weight: 600;
+  padding: 0.45rem 0.9rem;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.btnExportar:hover:not(:disabled) {
+  opacity: 0.92;
+}
+
+.btnExportar:disabled {
+  background: #e2e8f0;
+  border-color: #cbd5e1;
+  color: #94a3b8;
+  cursor: not-allowed;
+}
+
 .selector {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.4rem;
-  background: #eef2f6;
+  background: #f1f5f9;
   padding: 0.35rem;
   border-radius: 12px;
   width: fit-content;
-  margin: 0 auto 2rem;
+  margin: 0 auto 1.25rem;
 }
 
 .tab {
   border: none;
   background: transparent;
-  padding: 0.55rem 1.4rem;
+  padding: 0.5rem 1.2rem;
   border-radius: 9px;
-  font-size: 0.9rem;
+  font-size: 0.88rem;
   font-weight: 600;
   color: #64748b;
   cursor: pointer;
   transition: all 0.15s ease;
 }
 
-.tab:hover { color: #0f172a; }
+.tab:hover {
+  color: var(--fin-primary);
+}
 
 .tabActivo {
-  background: #0f172a;
+  background: var(--fin-primary);
   color: #ffffff;
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.25);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--fin-primary) 28%, transparent);
 }
 
 .selectorMesWrapper {
   display: flex;
+  align-items: center;
   justify-content: center;
+  gap: 0.6rem;
   margin-bottom: 1.5rem;
 }
 
-/* ── Grid de tarjetas KPI ── */
+.labelMes {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--fin-secondary);
+}
+
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
   gap: 1rem;
-  margin-bottom: 2rem;
+  margin-bottom: 1.75rem;
 }
 
 .card {
@@ -55,44 +154,55 @@
   border: 1px solid #e2e8f0;
   border-left: 4px solid #cbd5e1;
   border-radius: 14px;
-  padding: 1.25rem 1.4rem;
+  padding: 1.2rem 1.35rem;
+  box-shadow: 0 4px 14px -8px rgba(15, 23, 42, 0.1);
 }
 
-.card.exito { border-left-color: #16a34a; }
-.card.advertencia { border-left-color: #d97706; }
-.card.peligro { border-left-color: #dc2626; }
+.card.exito {
+  border-left-color: #16a34a;
+}
+
+.card.advertencia {
+  border-left-color: #d97706;
+}
+
+.card.peligro {
+  border-left-color: #dc2626;
+}
 
 .card.destacado {
-  background: #0f172a;
-  border: 1px solid #0f172a;
-  border-left: 4px solid #14b8a6;
+  background: var(--fin-primary);
+  border: 1px solid var(--fin-primary);
+  border-left: 5px solid var(--fin-accent);
   color: #ffffff;
 }
 
-.card.destacado .label { color: #94a3b8; }
+.card.destacado .label {
+  color: rgba(255, 255, 255, 0.72);
+}
 
 .label {
-  font-size: 0.78rem;
-  font-weight: 600;
+  font-size: 0.74rem;
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
   color: #64748b;
   margin: 0 0 0.5rem;
 }
 
 .valor {
-  font-size: 2rem;
+  font-size: 1.85rem;
   font-weight: 700;
-  line-height: 1;
+  line-height: 1.1;
   margin: 0;
 }
 
-/* ── Bloque de detalle por disciplina ── */
 .bloqueDetalle {
   background: #ffffff;
   border: 1px solid #e2e8f0;
   border-radius: 16px;
   padding: 1.5rem;
+  box-shadow: 0 6px 20px -10px rgba(15, 23, 42, 0.08);
 }
 
 .encabezadoDetalle {
@@ -107,52 +217,61 @@
 .titulo {
   font-size: 1.1rem;
   font-weight: 700;
-  color: #0f172a;
+  color: var(--fin-primary);
   margin: 0;
 }
 
 .selectMes {
-  border: 1px solid #e2e8f0;
-  background: #f8fafc;
-  color: #0f172a;
-  font-size: 0.85rem;
+  border: 1.5px solid #cbd5e1;
+  background: #ffffff;
+  color: var(--fin-primary);
+  font-size: 0.86rem;
   font-weight: 600;
-  padding: 0.5rem 0.8rem;
-  border-radius: 8px;
+  padding: 0.5rem 0.85rem;
+  border-radius: 10px;
   cursor: pointer;
 }
 
-.cargandoTexto, .errorTexto {
+.selectMes:focus {
+  outline: none;
+  border-color: var(--fin-accent);
+}
+
+.cargandoTexto,
+.errorTexto {
   font-size: 0.9rem;
   color: #64748b;
   padding: 1rem 0;
   text-align: center;
 }
 
-.errorTexto { color: #dc2626; }
+.errorTexto {
+  color: #dc2626;
+  font-weight: 600;
+}
 
 .totalGeneralBanda {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background: #f0fdfa;
-  border: 1px solid #99f6e4;
-  border-radius: 10px;
-  padding: 0.75rem 1rem;
-  margin-bottom: 1.25rem;
-  font-size: 0.9rem;
-  color: #0f766e;
+  background: color-mix(in srgb, var(--fin-accent) 12%, #ffffff);
+  border: 1px solid color-mix(in srgb, var(--fin-accent) 38%, transparent);
+  border-radius: 12px;
+  padding: 0.8rem 1.05rem;
+  margin-bottom: 1.2rem;
+  font-size: 0.92rem;
+  color: var(--fin-primary);
 }
 
 .totalGeneralBanda strong {
   font-size: 1.15rem;
+  color: var(--fin-primary);
 }
 
-/* ── Lista de disciplinas (acordeón) ── */
 .listaDisciplinas {
   display: flex;
   flex-direction: column;
-  gap: 0.6rem;
+  gap: 0.65rem;
 }
 
 .itemDisciplina {
@@ -165,80 +284,53 @@
   width: 100%;
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.65rem;
   background: #f8fafc;
   border: none;
-  padding: 0.85rem 1rem;
+  padding: 0.9rem 1rem;
   cursor: pointer;
   text-align: left;
-  transition: background 0.15s ease;
+  transition: background-color 0.15s ease;
 }
 
-.cabeceraDisciplina:hover {
+.cabeceraDisciplina:hover:not(:disabled) {
   background: #f1f5f9;
+}
+
+.cabeceraDisciplina:disabled {
+  cursor: default;
+}
+
+.cabeceraBloqueada {
+  background: #fafafa;
 }
 
 .flecha {
   color: #64748b;
-  font-size: 0.8rem;
-  width: 12px;
+  font-size: 0.82rem;
+  width: 14px;
 }
 
 .nombreDisciplina {
   flex: 1;
   font-weight: 700;
-  color: #0f172a;
+  color: var(--fin-primary);
   font-size: 0.95rem;
 }
 
 .totalDisciplina {
   font-weight: 700;
-  color: #0d9488;
+  color: var(--fin-secondary);
   font-size: 0.95rem;
 }
 
-/* ── Tabla de categorías dentro de cada disciplina ── */
-.tablaCategorias {
-  padding: 0.5rem 1rem 1rem;
-  border-top: 1px solid #f1f5f9;
-}
-
-.filaEncabezadoCategoria {
-  display: grid;
-  grid-template-columns: 2fr 1fr 1fr 1fr;
-  gap: 0.5rem;
-  padding: 0.6rem 0.4rem 0.4rem;
+.chipPlanSuave {
+  background: #f1f5f9;
+  color: #475569;
   font-size: 0.7rem;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-  color: #94a3b8;
-}
-
-.filaCategoria {
-  display: grid;
-  grid-template-columns: 2fr 1fr 1fr 1fr;
-  gap: 0.5rem;
-  padding: 0.5rem 0.4rem;
-  font-size: 0.85rem;
-  color: #334155;
-  border-top: 1px solid #f8fafc;
-}
-
-.etiquetaCategoria {
-  font-weight: 600;
-  color: #0f172a;
-}
-
-.totalCategoria {
-  font-weight: 700;
-  color: #0d9488;
-}
-
-/* ── Placeholder: Entradas por partidos ── */
-.cabeceraProximamente {
-  background: #fafafa;
-  opacity: 0.85;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
 }
 
 .chipProximamente {
@@ -250,25 +342,110 @@
   border-radius: 999px;
 }
 
-.avisoProximamente {
-  padding: 0.9rem 1rem;
-  font-size: 0.85rem;
-  color: #64748b;
+.tablaCategorias {
+  padding: 0.5rem 1rem 1rem;
   border-top: 1px solid #f1f5f9;
-  font-style: italic;
 }
 
-/* ── Responsive ── */
+.filaEncabezadoCategoria {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr 1fr;
+  gap: 0.5rem;
+  padding: 0.6rem 0.4rem 0.4rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #94a3b8;
+}
+
+.filaCategoria {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr 1fr;
+  gap: 0.5rem;
+  padding: 0.55rem 0.4rem;
+  font-size: 0.86rem;
+  color: #334155;
+  border-top: 1px solid #f8fafc;
+}
+
+.etiquetaCategoria {
+  font-weight: 600;
+  color: var(--fin-primary);
+}
+
+.totalCategoria {
+  font-weight: 700;
+  color: var(--fin-primary);
+}
+
+.avisoDetalle {
+  padding: 0.9rem 1rem;
+  font-size: 0.86rem;
+  color: #475569;
+  border-top: 1px solid #f1f5f9;
+  background: #ffffff;
+}
+
+.bloqueoPlan {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding: 1rem 1.15rem;
+  border-radius: 12px;
+  background: #f8fafc;
+  border: 1px dashed #cbd5e1;
+}
+
+.bloqueoPlan strong {
+  display: block;
+  color: var(--fin-primary);
+  font-size: 0.95rem;
+  margin-bottom: 0.2rem;
+}
+
+.bloqueoPlan p {
+  margin: 0;
+  font-size: 0.85rem;
+  color: #64748b;
+}
+
+.btnUpgrade {
+  border: none;
+  background: var(--fin-primary);
+  color: #ffffff;
+  font-size: 0.82rem;
+  font-weight: 600;
+  padding: 0.5rem 0.95rem;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.badgePlanRestringido {
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0.3rem 0.7rem;
+  border-radius: 999px;
+  background: #fef3c7;
+  color: #92400e;
+}
+
 @media (max-width: 640px) {
-  .filaEncabezadoCategoria { display: none; }
+  .filaEncabezadoCategoria {
+    display: none;
+  }
 
   .filaCategoria {
     grid-template-columns: 1fr;
-    gap: 0.2rem;
+    gap: 0.25rem;
     padding: 0.75rem 0.4rem;
   }
 
   .filaCategoria span:not(.etiquetaCategoria)::before {
-    content: attr(data-label);
+    content: attr(data-label) ": ";
+    font-weight: 600;
+    color: #64748b;
   }
 }

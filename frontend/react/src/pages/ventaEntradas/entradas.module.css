@@ -1,7 +1,327 @@
-.container { padding: 20px; max-width: 500px; margin: auto; }
-.card { border: 1px solid #ccc; padding: 20px; border-radius: 8px; }
-.input { width: 100%; padding: 10px; margin: 10px 0; }
-.btn { padding: 10px 20px; cursor: pointer; border: none; border-radius: 5px; }
-.btnLocal { background: #4caf50; color: white; }
-.btnVisitante { background: #2196f3; color: white; }
-.total { font-weight: bold; font-size: 1.2em; color: #333; }
+.page {
+  --ent-primary: #0f172a;
+  --ent-secondary: #334155;
+  --ent-accent: #16a34a;
+
+  min-height: 100vh;
+  background-color: #f8fafc;
+  padding: 28px 16px;
+  box-sizing: border-box;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+.container {
+  position: relative;
+  overflow: hidden;
+  max-width: 540px;
+  margin: 0 auto;
+  background-color: #ffffff;
+  border-radius: 18px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 20px 40px -12px rgba(15, 23, 42, 0.12);
+}
+
+.topAccent {
+  height: 5px;
+  width: 100%;
+  background: linear-gradient(90deg, var(--ent-primary), var(--ent-accent));
+}
+
+.header {
+  padding: 20px 24px 14px;
+  border-bottom: 1px solid #e2e8f0;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--ent-accent) 7%, #ffffff) 0%,
+    #f8fafc 100%
+  );
+}
+
+.clubMeta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.clubLogo {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+  border-radius: 4px;
+}
+
+.clubBadge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--ent-primary);
+  background: color-mix(in srgb, var(--ent-accent) 14%, #ffffff);
+  border: 1px solid color-mix(in srgb, var(--ent-accent) 32%, transparent);
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.planBadge {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ent-secondary);
+  background: #f1f5f9;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.titulo {
+  margin: 0;
+  font-size: 1.3rem;
+  font-weight: 700;
+  color: var(--ent-primary);
+}
+
+.card {
+  padding: 22px 24px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.subtitulo {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--ent-primary);
+}
+
+.selectorTipo {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.tipoGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.flujoVenta {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.flujoTop {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.precioUnit {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--ent-accent);
+  background: color-mix(in srgb, var(--ent-accent) 12%, #ffffff);
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+
+.label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #334155;
+  margin-top: 2px;
+}
+
+.input {
+  width: 100%;
+  padding: 11px 14px;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 10px;
+  font-size: 0.95rem;
+  color: #0f172a;
+  background-color: #ffffff;
+  outline: none;
+  box-sizing: border-box;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.input:focus {
+  border-color: var(--ent-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ent-accent) 18%, transparent);
+}
+
+.socioBox {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.texto {
+  margin: 0;
+  font-size: 0.88rem;
+  color: #1e293b;
+}
+
+.total {
+  font-weight: 800;
+  font-size: 1.2rem;
+  color: var(--ent-primary);
+  margin: 6px 0 2px;
+}
+
+.feedback {
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.feedbackOk {
+  background: #dcfce7;
+  color: #166534;
+  border: 1px solid #86efac;
+}
+
+.feedbackError {
+  background: #fef2f2;
+  color: #991b1b;
+  border: 1px solid #fecaca;
+}
+
+.avisoPlan {
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #92400e;
+  border-radius: 12px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.avisoTexto {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+
+.btnUpgrade {
+  background: var(--ent-primary);
+  color: #ffffff;
+  border: none;
+  border-radius: 8px;
+  padding: 7px 14px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.accionesPago {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.btn {
+  padding: 11px 16px;
+  cursor: pointer;
+  border: none;
+  border-radius: 10px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  transition: opacity 0.15s ease, transform 0.1s ease;
+}
+
+.btn:hover:not(:disabled) {
+  opacity: 0.92;
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.btnLocal {
+  background-color: var(--ent-accent);
+  color: #ffffff;
+}
+
+.btnVisitante {
+  background-color: var(--ent-primary);
+  color: #ffffff;
+}
+
+.btnConfirmar {
+  flex: 1;
+  flex-direction: row;
+  background-color: var(--ent-accent);
+  color: #ffffff;
+}
+
+.btnTransferencia {
+  flex: 1;
+  flex-direction: row;
+  background-color: var(--ent-secondary);
+  color: #ffffff;
+}
+
+.btnSecundario {
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: none;
+  background-color: var(--ent-primary);
+  color: #ffffff;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btnSecundario:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.btnCancelar {
+  margin-top: 4px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  background-color: #ffffff;
+  color: #334155;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btnCancelar:hover:not(:disabled) {
+  background-color: #f1f5f9;
+}
+
+@media (max-width: 480px) {
+  .tipoGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .accionesPago {
+    flex-direction: column;
+  }
+
+  .input {
+    font-size: 16px;
+  }
+}

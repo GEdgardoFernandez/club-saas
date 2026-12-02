@@ -1,41 +1,66 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 
-export const useCrearUsuario = (onUsuarioCreado, onClose, isOpen) => {
-  const token = localStorage.getItem('token');
-  let rolUsuario = 'recepcionista';
+function normalizarPlan(planRaw) {
+  const clave = String(planRaw || 'AVANZADO')
+    .trim()
+    .toUpperCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
 
-  if (token) {
-    try {
-      const base64Url = token.split('.')[1];
-      const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
-      const payload = JSON.parse(window.atob(base64));
-      rolUsuario = payload.role ? payload.role.toLowerCase().trim() : 'recepcionista';
-    } catch (error) {
-      console.error('Error en token:', error);
-    }
+  if (['BASIC', 'BASICO', 'INICIAL', 'STARTER'].includes(clave)) return 'BASICO';
+  if (['INTERMEDIO', 'MEDIO', 'PRO', 'PLUS'].includes(clave)) return 'INTERMEDIO';
+  return 'AVANZADO';
+}
+
+function obtenerRolDesdeToken(token) {
+  if (!token) return 'recepcionista';
+  try {
+    const base64Url = token.split('.')[1];
+    const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+    const payload = JSON.parse(window.atob(base64));
+    return payload.role ? String(payload.role).toLowerCase().trim() : 'recepcionista';
+  } catch {
+    return 'recepcionista';
   }
+}
 
-  const esAdmin = rolUsuario === 'admin' || rolUsuario === 'administrador';
+export const useCrearUsuario = (
+  onUsuarioCreado,
+  onClose,
+  isOpen,
+  { club = null, plan = null } = {}
+) => {
   const obtenerFechaHoy = () => new Date().toISOString().split('T')[0];
 
-  const estadoInicial = {
-    nombre: '',
-    email: '',
-    password: '',
-    rol: 'recepcionista',
-    activo: true,
-    created_at: obtenerFechaHoy()
-  };
+  const estadoInicial = useMemo(
+    () => ({
+      nombre: '',
+      email: '',
+      password: '',
+      rol: 'recepcionista',
+      activo: true,
+      club: club?.slug || '',
+      created_at: obtenerFechaHoy(),
+    }),
+    [club?.slug]
+  );
 
   const [formData, setFormData] = useState(estadoInicial);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
 
-  // 🔄 Limpiar el formulario de forma segura si el modal se cierra
+  const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
+  const rolUsuario = obtenerRolDesdeToken(token);
+  const esAdmin = rolUsuario === 'admin' || rolUsuario === 'administrador';
+  const planActivo = normalizarPlan(plan || club?.plan || 'AVANZADO');
+  const permitidoPorPlan = planActivo === 'INTERMEDIO' || planActivo === 'AVANZADO';
+
   useEffect(() => {
     if (!isOpen) {
       setFormData(estadoInicial);
+      setError(null);
     }
-  }, [isOpen]);
+  }, [isOpen, estadoInicial]);
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
@@ -47,33 +72,69 @@ export const useCrearUsuario = (onUsuarioCreado, onClose, isOpen) => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!esAdmin) return alert('❌ No tenés permisos.');
+    setError(null);
+
+    if (!esAdmin) {
+      const msg = 'No tenés permisos para crear usuarios.';
+      setError(msg);
+      return { exito: false, mensaje: msg };
+    }
+
+    if (!permitidoPorPlan) {
+      const msg = 'La gestión de personal requiere Plan Intermedio o superior.';
+      setError(msg);
+      return { exito: false, mensaje: msg };
+    }
 
     setLoading(true);
     try {
-      const response = await fetch(import.meta.env.VITE_API_URL + '/usuarios', {
+      const apiUrl =
+        club?.apiUrl || club?.api_url || import.meta.env.VITE_API_URL || 'http://localhost:5000';
+
+      const payload = {
+        ...formData,
+        ...(club?.slug ? { club: club.slug } : {}),
+        ...(club?.id ? { club_id: club.id } : {}),
+      };
+
+      const response = await fetch(`${apiUrl}/usuarios`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
-        body: JSON.stringify(formData),
+        body: JSON.stringify(payload),
       });
 
-      if (!response.ok) throw new Error('Error DB');
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(data.error || data.mensaje || 'Error al crear el usuario.');
+      }
 
-      const data = await response.json();
-      alert('🚀 ¡Usuario creado con éxito!');
-      
-      if (onUsuarioCreado) onUsuarioCreado(data.usuario);
-      onClose(); // 😎 Cierra el modal automáticamente tras guardar
-    } catch (error) {
-      console.error(error);
-      alert('❌ Error al procesar el alta.');
+      if (typeof onUsuarioCreado === 'function') {
+        onUsuarioCreado(data.usuario || data);
+      }
+      if (typeof onClose === 'function') {
+        onClose();
+      }
+      return { exito: true, usuario: data.usuario || data };
+    } catch (err) {
+      const msg = err?.message || 'Error al procesar el alta.';
+      setError(msg);
+      return { exito: false, mensaje: msg };
     } finally {
       setLoading(false);
     }
   };
 
-  return { formData, loading, esAdmin, handleChange, handleSubmit };
+  return {
+    formData,
+    loading,
+    error,
+    esAdmin,
+    permitidoPorPlan,
+    planActivo,
+    handleChange,
+    handleSubmit,
+  };
 };

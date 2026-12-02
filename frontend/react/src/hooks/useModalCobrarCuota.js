@@ -1,78 +1,92 @@
 import { useState } from 'react';
 
-// 📅 Calcula la fecha de vencimiento del próximo mes, con un día FIJO
-// (no "el mismo día que hoy" como estaba antes, que era un bug).
-// Regla de negocio: Voley vence el día 10. El resto, el día 15.
-function calcularFechaVencimientoDefault(nombreDisciplina) {
+function calcularFechaVencimientoDefault(nombreDisciplina, plan = 'AVANZADO') {
   const hoy = new Date();
-  // 🔤 Normalizamos quitando tildes (la base tiene "Vóley" con tilde,
-  // por eso antes nunca coincidía con el texto plano "voley")
+  const planClave = String(plan || 'AVANZADO').toUpperCase();
   const textoNormalizado = (nombreDisciplina || '')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase();
-  const esVoley = textoNormalizado.includes('voley');
+
+  const esVoley = planClave !== 'BASICO' && textoNormalizado.includes('voley');
   const diaVencimiento = esVoley ? 10 : 15;
 
-  // Mes que viene, con el día fijo que corresponda
   const fecha = new Date(hoy.getFullYear(), hoy.getMonth() + 1, diaVencimiento);
   return fecha.toISOString().split('T')[0];
 }
 
-export default function useModalCobrarCuota(onPagoRegistrado) {
+export default function useModalCobrarCuota(
+  onPagoRegistrado,
+  { club = null, plan = null } = {}
+) {
   const [dni, setDni] = useState('');
   const [socio, setSocio] = useState(null);
   const [buscando, setBuscando] = useState(false);
   const [errorBusqueda, setErrorBusqueda] = useState(null);
+  const [errorPago, setErrorPago] = useState(null);
   const [enviando, setEnviando] = useState(false);
 
-  // Fecha de hoy formateada para el input
   const hoy = new Date();
   const fechaHoy = hoy.toISOString().split('T')[0];
+  const planActivo = String(plan || club?.plan || 'AVANZADO').toUpperCase();
+  const apiUrl =
+    club?.apiUrl || club?.api_url || import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
-  // Fecha de vencimiento por defecto — día 15 (o 10 si es Voley, se ajusta
-  // más abajo apenas se encuentra al socio y sabemos su disciplina real)
   const [formPago, setFormPago] = useState({
     monto: '',
     medio_pago: 'EFECTIVO',
     fecha_pago: fechaHoy,
-    fecha_vencimiento: calcularFechaVencimientoDefault(null)
+    fecha_vencimiento: calcularFechaVencimientoDefault(null, planActivo),
   });
 
   const buscarSocio = async () => {
-    if (!dni.trim()) return;
+    const dniLimpio = dni.trim();
+    if (!dniLimpio) return;
+
     setBuscando(true);
     setErrorBusqueda(null);
+    setErrorPago(null);
     setSocio(null);
+
     try {
-      const res = await fetch(`${import.meta.env.VITE_API_URL}/socios/buscar/${dni}`, {
-        headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+      const headers = {
+        Authorization: `Bearer ${localStorage.getItem('token') || ''}`,
+      };
+      const params = club?.slug ? `?club=${encodeURIComponent(club.slug)}` : '';
+
+      const res = await fetch(`${apiUrl}/socios/buscar/${dniLimpio}${params}`, {
+        headers,
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
+
       if (!res.ok) {
-        setErrorBusqueda('Socio no encontrado');
+        setErrorBusqueda(data.error || 'Socio no encontrado');
         return;
       }
-      setSocio(data);
 
-      // Buscamos los datos completos del socio
-      const resSocios = await fetch(`${import.meta.env.VITE_API_URL}/socios/`, {
-        headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
-      });
-      const socios = await resSocios.json();
-      const socioEncontrado = socios.find(s => s.dni === dni);
+      let socioEncontrado = Array.isArray(data) ? data[0] : data?.socio || data;
+
+      if (!socioEncontrado?.id) {
+        const resSocios = await fetch(`${apiUrl}/socios/${params}`, { headers });
+        const listaSocios = await resSocios.json().catch(() => []);
+        const arreglo = Array.isArray(listaSocios)
+          ? listaSocios
+          : listaSocios?.socios || [];
+        socioEncontrado = arreglo.find((s) => String(s.dni) === dniLimpio);
+      }
+
       if (!socioEncontrado) {
         setErrorBusqueda('Socio no encontrado');
         return;
       }
-      setSocio(socioEncontrado);
 
-      // 🏐 Ajustamos la fecha de vencimiento default según la disciplina real del socio
-      // (en el modelo Socio, "disciplina" ya es el texto plano, ej: "Voley" — no un objeto)
-      const nombreDisciplina = socioEncontrado.disciplina;
-      setFormPago(prev => ({
+      setSocio(socioEncontrado);
+      setFormPago((prev) => ({
         ...prev,
-        fecha_vencimiento: calcularFechaVencimientoDefault(nombreDisciplina)
+        fecha_vencimiento: calcularFechaVencimientoDefault(
+          socioEncontrado.disciplina,
+          planActivo
+        ),
       }));
     } catch {
       setErrorBusqueda('Error al conectar con el servidor');
@@ -83,36 +97,32 @@ export default function useModalCobrarCuota(onPagoRegistrado) {
 
   const handleChangePago = (e) => {
     const { name, value } = e.target;
-    setFormPago(prev => ({ ...prev, [name]: value }));
+    setFormPago((prev) => ({ ...prev, [name]: value }));
   };
 
-  // 🧮 "mes" de la cuota para el historial de pagos, en formato YYYY-MM,
-  // derivado de la fecha de pago elegida.
   const calcularMesCuota = (fechaPagoStr) => {
     if (!fechaPagoStr) return null;
-    return fechaPagoStr.slice(0, 7); // "2026-09-25" -> "2026-09"
+    return fechaPagoStr.slice(0, 7);
   };
 
   const handleCobrar = async () => {
-    if (!socio) return;
+    if (!socio) return { exito: false, mensaje: 'Seleccioná un socio primero.' };
+    setErrorPago(null);
 
     const montoNumerico = Number(formPago.monto);
     if (!formPago.monto || Number.isNaN(montoNumerico) || montoNumerico <= 0) {
-      alert('⚠️ Ingresá un monto válido');
-      return;
+      const msg = 'Ingresá un monto válido.';
+      setErrorPago(msg);
+      return { exito: false, mensaje: msg };
     }
 
     setEnviando(true);
     try {
-      // 🔁 Antes esto pegaba contra PUT /socios/{id} y armaba el estado a
-      // mano desde el front. Ese endpoint no recalculaba nada ni dejaba
-      // registro del pago. Ahora usamos POST /pagos, que crea la Cuota
-      // y llama a socio.actualizar_estado() en el backend.
-      const res = await fetch(`${import.meta.env.VITE_API_URL}/pagos`, {
+      const res = await fetch(`${apiUrl}/pagos`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('token')}`
+          Authorization: `Bearer ${localStorage.getItem('token') || ''}`,
         },
         body: JSON.stringify({
           socio_id: socio.id,
@@ -120,18 +130,25 @@ export default function useModalCobrarCuota(onPagoRegistrado) {
           medio_pago: formPago.medio_pago,
           fecha_pago: formPago.fecha_pago,
           fecha_vencimiento: formPago.fecha_vencimiento,
-          mes: calcularMesCuota(formPago.fecha_pago)
-        })
+          mes: calcularMesCuota(formPago.fecha_pago),
+          ...(club?.slug ? { club: club.slug } : {}),
+        }),
       });
 
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Error desconocido');
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || 'Error al registrar el pago');
+      }
 
-      alert('✅ Pago registrado correctamente');
-      if (typeof onPagoRegistrado === 'function') onPagoRegistrado(data.socio);
+      if (typeof onPagoRegistrado === 'function') {
+        onPagoRegistrado(data.socio || data);
+      }
       resetModal();
+      return { exito: true, data };
     } catch (err) {
-      alert(`❌ Error al registrar el pago: ${err.message}`);
+      const msg = err?.message || 'Error al registrar el pago';
+      setErrorPago(msg);
+      return { exito: false, mensaje: msg };
     } finally {
       setEnviando(false);
     }
@@ -141,24 +158,27 @@ export default function useModalCobrarCuota(onPagoRegistrado) {
     setDni('');
     setSocio(null);
     setErrorBusqueda(null);
+    setErrorPago(null);
     setFormPago({
       monto: '',
       medio_pago: 'EFECTIVO',
       fecha_pago: fechaHoy,
-      fecha_vencimiento: calcularFechaVencimientoDefault(null)
+      fecha_vencimiento: calcularFechaVencimientoDefault(null, planActivo),
     });
   };
 
   return {
-    dni, setDni,
+    dni,
+    setDni,
     socio,
     buscando,
     errorBusqueda,
+    errorPago,
     formPago,
     handleChangePago,
     buscarSocio,
     handleCobrar,
     enviando,
-    resetModal
+    resetModal,
   };
 }

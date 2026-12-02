@@ -1,15 +1,127 @@
 .contenedorTabla {
+  --list-primary: #0f172a;
+  --list-secondary: #334155;
+  --list-accent: #0d9488;
+
   background-color: #ffffff;
-  padding: 30px;
-  border-radius: 12px;
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+  padding: 26px 28px;
+  border-radius: 16px;
+  border: 1px solid #e2e8f0;
+  border-top: 4px solid var(--list-primary);
+  box-shadow: 0 8px 24px -12px rgba(15, 23, 42, 0.12);
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+.headerTabla {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.tituloGrupo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.logoMini {
+  width: 38px;
+  height: 38px;
+  object-fit: contain;
+  border-radius: 9px;
+  padding: 3px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
 }
 
 .titulo {
-  margin: 0 0 25px 0;
-  font-size: 20px;
-  font-weight: bold;
-  color: #1e293b;
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--list-primary);
+}
+
+.subtitulo {
+  font-size: 0.82rem;
+  color: #64748b;
+}
+
+.badgePlan {
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--list-accent) 14%, #ffffff);
+  color: var(--list-primary);
+  border: 1px solid color-mix(in srgb, var(--list-accent) 38%, transparent);
+}
+
+.bannerAviso {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 0.86rem;
+  font-weight: 500;
+  margin-bottom: 16px;
+}
+
+.bannerPlan {
+  background: #fffbeb;
+  color: #92400e;
+  border: 1px solid #fde68a;
+}
+
+.bannerOk {
+  background: #f0fdf4;
+  color: #166534;
+  border: 1px solid #bbf7d0;
+}
+
+.bannerError {
+  background: #fef2f2;
+  color: #991b1b;
+  border: 1px solid #fecaca;
+}
+
+.bannerAcciones {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.btnUpgradeMini {
+  border: none;
+  background: var(--list-primary);
+  color: #ffffff;
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.btnCerrarAviso {
+  background: transparent;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  font-size: 0.9rem;
+  padding: 4px;
+}
+
+.scrollTabla {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .tabla {
@@ -19,138 +131,131 @@
 }
 
 .encabezado {
-  border-bottom: 2px solid #f1f5f9;
-  color: #94a3b8;
-  font-size: 14px;
-  font-weight: 600;
+  border-bottom: 2px solid #e2e8f0;
+  color: #64748b;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
 .encabezado th {
-  padding-bottom: 15px;
+  padding: 0 8px 13px;
+  white-space: nowrap;
 }
 
 .fila {
   border-bottom: 1px solid #f1f5f9;
-  font-size: 14px;
+  font-size: 0.88rem;
   color: #334155;
+  transition: background-color 0.15s ease;
+}
+
+.fila:hover {
+  background-color: color-mix(in srgb, var(--list-accent) 4%, #f8fafc);
 }
 
 .fila td {
-  padding: 18px 0;
+  padding: 14px 8px;
+  vertical-align: middle;
 }
 
 .nombre {
   font-weight: 600;
-  color: #1e293b;
+  color: var(--list-primary);
 }
 
-.colAccion {
-  text-align: center;
+.docCell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
-.btnModificar {
-  border: none;
-  padding: 6px 16px;
-  border-radius: 4px;
-  font-weight: bold;
-  font-size: 13px;
-  cursor: pointer;
-  transition: background-color 0.2s ease;
+.numSocio {
+  font-size: 0.74rem;
+  color: #64748b;
+  font-weight: 600;
 }
-
-.btnAlDia {
-  background-color: #ccfbf1;
-  color: #0d9488;
-}
-
-.btnAlDia:hover {
-  background-color: #99f6e4;
-}
-
-.btnVencido {
-  background-color: #fee2e2;
-  color: #e11d48;
-}
-
-.btnVencido:hover {
-  background-color: #fecaca;
-}
-
-.sinDatos {
-  text-align: center;
-  color: #94a3b8;
-  margin-top: 20px;
-}
-
-/* ──────────────────────────────────────────────
-   📱 SECCIÓN RESPONSIVA (MEDIA QUERIES)
-   ────────────────────────────────────────────── */
-
-/* 📱 Celulares y Tablets (Pantallas menores a 768px) */
-@media (max-width: 768px) {
-  .contenedorTabla {
-    padding: 16px; /* Achicamos el margen interno para ganar espacio útil */
-    border-radius: 8px;
-    
-    /* 🚨 Esto es magia pura: fuerza a que si la tabla supera el ancho del celu,
-       permita scrollear de costado cómodamente sin romper el layout del dashboard */
-    width: 100%;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch; /* Scroll suave en iOS */
-  }
-
-  .titulo {
-    font-size: 18px; /* Título un poco más discreto */
-    margin-bottom: 16px;
-  }
-
-  .tabla {
-    /* Le damos un ancho mínimo a la tabla en celular para asegurar 
-       que las columnas no se colapsen ni se encimen */
-    min-width: 600px; 
-  }
-
-  .encabezado {
-    font-size: 13px;
-  }
-
-  .encabezado th {
-    padding-bottom: 10px;
-  }
-
-  .fila {
-    font-size: 13px; /* Achicamos levemente la fuente general de la fila */
-  }
-
-  .fila td {
-    padding: 12px 4px; /* Hacemos las filas más compactas verticalmente */
-  }
-
-  .btnModificar {
-    padding: 8px 12px; /* Botones más cuadrados y altos, ideales para el touch del dedo */
-    font-size: 12px;
-  }
-}
-
-/* ══════════════════════════════════════════════════════
-  
-   ══════════════════════════════════════════════════════ */
 
 .clubBadge {
   display: inline-block;
-  background: #ecfeff;
-  color: #0e7490;
-  font-size: 0.72rem;
+  background: color-mix(in srgb, var(--list-primary) 10%, #ffffff);
+  color: var(--list-primary);
+  border: 1px solid color-mix(in srgb, var(--list-primary) 22%, transparent);
+  font-size: 0.74rem;
   font-weight: 700;
-  padding: 0.2rem 0.55rem;
+  padding: 0.22rem 0.6rem;
   border-radius: 999px;
   white-space: nowrap;
 }
 
+.estadoPill {
+  display: inline-block;
+  font-size: 0.76rem;
+  font-weight: 700;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.estadoOk {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.estadoAlerta {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.colAccion {
+  text-align: right;
+}
+
 .accionesCelda {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
+  justify-content: flex-end;
+  gap: 0.45rem;
+}
+
+.btnAccion {
+  border: none;
+  padding: 6px 13px;
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: background-color 0.15s ease, opacity 0.15s ease;
+  white-space: nowrap;
+}
+
+.btnVer {
+  background-color: #f1f5f9;
+  color: var(--list-primary);
+  border: 1px solid #cbd5e1;
+}
+
+.btnVer:hover {
+  background-color: #e2e8f0;
+}
+
+.btnAlDia {
+  background-color: color-mix(in srgb, var(--list-accent) 16%, #ffffff);
+  color: var(--list-primary);
+}
+
+.btnAlDia:hover {
+  background-color: color-mix(in srgb, var(--list-accent) 26%, #ffffff);
+}
+
+.btnVencido {
+  background-color: #fee2e2;
+  color: #be123c;
+}
+
+.btnVencido:hover {
+  background-color: #fecaca;
 }
 
 .btnEliminarFila {
@@ -158,17 +263,60 @@
   color: #dc2626;
   border: 1px solid #fecaca;
   border-radius: 8px;
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  font-size: 0.95rem;
-  transition: all 0.15s ease;
+  font-size: 0.9rem;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
 .btnEliminarFila:hover {
   background: #fee2e2;
   border-color: #f87171;
+}
+
+.btnBloqueado {
+  opacity: 0.5;
+}
+
+.sinDatos {
+  text-align: center;
+  color: #64748b;
+  margin: 24px 0 6px;
+  font-size: 0.92rem;
+}
+
+@media (max-width: 768px) {
+  .contenedorTabla {
+    padding: 16px;
+    border-radius: 12px;
+  }
+
+  .titulo {
+    font-size: 1.05rem;
+  }
+
+  .tabla {
+    min-width: 660px;
+  }
+
+  .encabezado {
+    font-size: 0.72rem;
+  }
+
+  .fila {
+    font-size: 0.82rem;
+  }
+
+  .fila td {
+    padding: 11px 6px;
+  }
+
+  .btnAccion {
+    padding: 7px 11px;
+    font-size: 0.78rem;
+  }
 }

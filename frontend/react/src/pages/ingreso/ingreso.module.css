@@ -1,21 +1,98 @@
 .pantalla {
+  --ing-primary: #0f172a;
+  --ing-secondary: #1e293b;
+  --ing-accent: #0284c7;
+
   min-height: 100vh;
-  background-image: url('../../assets/codeba.png');
+  background: linear-gradient(135deg, var(--ing-primary) 0%, var(--ing-secondary) 100%);
   background-size: cover;
   background-position: center;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  color: white;
+  color: #ffffff;
   padding: 20px;
   box-sizing: border-box;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+.topBar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 32px;
+}
+
+.clubIdentidad {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.clubLogo {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.94);
+  padding: 4px;
 }
 
 .titulo {
-  font-size: 28px;
-  margin-bottom: 40px;
+  font-size: 1.75rem;
+  font-weight: 800;
+  margin: 0;
   text-align: center;
+  letter-spacing: -0.01em;
+}
+
+.planBadge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #ffffff;
+  background: color-mix(in srgb, var(--ing-accent) 45%, rgba(15, 23, 42, 0.55));
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  padding: 4px 12px;
+  border-radius: 999px;
+}
+
+.avisoPlan {
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  backdrop-filter: blur(8px);
+  border-radius: 16px;
+  padding: 24px 28px;
+  max-width: 420px;
+  width: 100%;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  box-sizing: border-box;
+}
+
+.avisoTexto {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+
+.btnUpgrade {
+  background: var(--ing-accent);
+  color: #ffffff;
+  border: none;
+  border-radius: 10px;
+  padding: 10px 18px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
 }
 
 .contenedorPad {
@@ -24,20 +101,21 @@
 }
 
 .display {
-  background: rgba(255, 255, 255, 0.15);
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.2);
   border-radius: 16px;
-  padding: 24px;
+  padding: 22px;
   text-align: center;
-  font-size: 32px;
+  font-size: 2rem;
   font-weight: 700;
   letter-spacing: 4px;
-  margin-bottom: 20px;
-  min-height: 80px;
+  margin-bottom: 18px;
+  min-height: 78px;
   display: flex;
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  backdrop-filter: blur(4px); /* Coherencia con el resto de tus modales */
+  backdrop-filter: blur(6px);
 }
 
 .pad {
@@ -47,173 +125,196 @@
 }
 
 .tecla {
-  background: rgba(255, 255, 255, 0.15);
-  color: white;
-  border: none;
-  border-radius: 12px;
-  font-size: 28px;
-  font-weight: 600;
-  padding: 24px 0;
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 14px;
+  font-size: 1.75rem;
+  font-weight: 700;
+  padding: 22px 0;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: background 0.1s ease;
+  transition: background-color 0.12s ease, transform 0.1s ease;
 }
 
-.tecla:active {
-  background: #3d5675;
+.tecla:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.tecla:active:not(:disabled) {
+  background: var(--ing-accent);
+  transform: scale(0.97);
 }
 
 .teclaBorrar {
-  background: rgba(255, 0, 0, 0.15);
-  color: white;
-  border: none;
-  border-radius: 12px;
-  font-size: 22px;
+  background: rgba(220, 38, 38, 0.25);
+  border: 1px solid rgba(248, 113, 113, 0.35);
+  color: #ffffff;
+  border-radius: 14px;
+  font-size: 1.4rem;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
+  transition: background-color 0.12s ease;
+}
+
+.teclaBorrar:hover:not(:disabled) {
+  background: rgba(220, 38, 38, 0.4);
 }
 
 .teclaVerificar {
-  background: #1e8449;
-  color: white;
+  background: #16a34a;
+  color: #ffffff;
   border: none;
-  border-radius: 12px;
-  font-size: 22px;
-  font-weight: 700;
+  border-radius: 14px;
+  font-size: 1.35rem;
+  font-weight: 800;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
+  transition: background-color 0.15s ease;
 }
 
+.teclaVerificar:hover:not(:disabled) {
+  background: #15803d;
+}
+
+.tecla:disabled,
+.teclaBorrar:disabled,
 .teclaVerificar:disabled {
-  background: #555;
+  opacity: 0.45;
   cursor: not-allowed;
 }
 
-/* --- Pantalla Completa de Estados (Acceso Concedido/Denegado) --- */
 .resultado {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   border-radius: 24px;
-  padding: 60px 40px;
+  padding: 56px 36px;
   width: 100%;
   max-width: 500px;
   text-align: center;
   box-sizing: border-box;
+  box-shadow: 0 24px 48px rgba(15, 23, 42, 0.32);
   animation: scaleUp 0.2s ease-out;
 }
 
 @keyframes scaleUp {
-  from { transform: scale(0.95); opacity: 0; }
-  to { transform: scale(1); opacity: 1; }
+  from {
+    transform: scale(0.95);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
 }
 
 .icono {
-  font-size: 80px;
-  margin-bottom: 20px;
+  font-size: 4.75rem;
+  margin-bottom: 18px;
   font-weight: 900;
+  line-height: 1;
 }
 
 .mensajeGrande {
-  font-size: 36px;
-  font-weight: 700;
-  margin-bottom: 12px;
+  font-size: 2.1rem;
+  font-weight: 800;
+  margin-bottom: 10px;
 }
 
 .mensajeChico {
-  font-size: 18px;
-  opacity: 0.9;
+  font-size: 1.1rem;
+  opacity: 0.94;
 }
 
 .permitido {
-  background: #1e8449;
+  background: #16a34a;
 }
 
 .advertencia {
-  background: #d4ac0d;
+  background: #d97706;
 }
 
 .denegado {
-  background: #c0392b;
+  background: #dc2626;
 }
 
-/* ──────────────────────────────────────────────
-   📱 SECCIÓN RESPONSIVA (MEDIA QUERIES)
-   ────────────────────────────────────────────── */
-
-/* 📱 Optimización para Celulares Cortos o Pantallas Chicas */
 @media (max-width: 440px) {
   .pantalla {
     padding: 12px;
-    justify-content: flex-start; /* Evita que se amontone en el centro si la pantalla es muy petisa */
-    padding-top: 30px;
+    justify-content: flex-start;
+    padding-top: 24px;
+  }
+
+  .topBar {
+    margin-bottom: 20px;
   }
 
   .titulo {
-    font-size: 22px;      /* Título más compacto */
-    margin-bottom: 24px;  /* Reducimos espacio muerto superior */
+    font-size: 1.3rem;
   }
 
   .contenedorPad {
-    max-width: 100%;      /* El teclado estira limpio al ancho de pantalla */
+    max-width: 100%;
   }
 
   .display {
     padding: 16px;
-    font-size: 28px;
+    font-size: 1.65rem;
     min-height: 64px;
     margin-bottom: 14px;
   }
 
   .pad {
-    gap: 8px;             /* Compactamos un toque los canales divisorios */
+    gap: 8px;
   }
 
   .tecla {
-    padding: 16px 0;      /* 🚨 Clave: Altura súper optimizada para que entre en cualquier celular sin scroll */
-    font-size: 24px;
-    border-radius: 10px;
+    padding: 16px 0;
+    font-size: 1.5rem;
+    border-radius: 12px;
   }
 
-  .teclaBorrar, .teclaVerificar {
-    font-size: 18px;      /* Escalamos las fuentes de las teclas de acción */
+  .teclaBorrar,
+  .teclaVerificar {
+    font-size: 1.15rem;
   }
 
-  /* Vista de alerta adaptada */
   .resultado {
-    padding: 40px 20px;   /* Evitamos que empuje textos afuera */
+    padding: 40px 20px;
     max-height: 90vh;
   }
 
   .icono {
-    font-size: 60px;
+    font-size: 3.75rem;
     margin-bottom: 14px;
   }
 
   .mensajeGrande {
-    font-size: 28px;
+    font-size: 1.65rem;
   }
 
   .mensajeChico {
-    font-size: 16px;
+    font-size: 1rem;
   }
 }
 
-/* 📱 Prevención extra para celulares ultra-chicos o modo horizontal (Landscape) */
 @media (max-height: 580px) {
-  .titulo {
-    display: none;        /* Ocultamos el título si la pantalla es enana de alto para salvar la visual */
+  .topBar {
+    display: none;
   }
+
   .display {
     margin-bottom: 8px;
   }
+
   .tecla {
     padding: 10px 0;
   }

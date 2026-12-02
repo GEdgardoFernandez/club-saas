@@ -1,81 +1,186 @@
 .overlay {
+  --del-primary: #0f172a;
+  --del-secondary: #334155;
+  --del-accent: #dc2626;
+
   position: fixed;
   inset: 0;
-  background: rgba(15, 23, 42, 0.55);
+  background: rgba(15, 23, 42, 0.58);
+  backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: 1000;
   padding: 1rem;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
 .tarjeta {
+  position: relative;
+  overflow: hidden;
   background: #ffffff;
-  border-radius: 16px;
-  padding: 2rem 1.75rem 1.75rem;
-  max-width: 380px;
+  border-radius: 18px;
+  border: 1px solid #e2e8f0;
+  padding: 1.75rem 1.75rem 1.6rem;
+  max-width: 400px;
   width: 100%;
   text-align: center;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  box-shadow: 0 24px 50px -12px rgba(15, 23, 42, 0.28);
+}
+
+.topBar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 5px;
+  background: linear-gradient(90deg, var(--del-primary), var(--del-accent));
+}
+
+.clubHeader {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  padding: 4px 10px;
+  border-radius: 999px;
+  margin-bottom: 0.9rem;
+}
+
+.clubLogo {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+  border-radius: 3px;
+}
+
+.clubNombre {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--del-primary);
+}
+
+.planBadge {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--del-secondary);
+  background: #e2e8f0;
+  padding: 2px 6px;
+  border-radius: 999px;
 }
 
 .icono {
-  font-size: 2.2rem;
-  margin-bottom: 0.75rem;
+  width: 46px;
+  height: 46px;
+  margin: 0 auto 0.85rem;
+  border-radius: 50%;
+  background: #fef2f2;
+  border: 1.5px solid #fecaca;
+  color: var(--del-accent);
+  font-size: 1.35rem;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .titulo {
-  font-size: 1.15rem;
+  font-size: 1.18rem;
   font-weight: 700;
-  color: #0f172a;
-  margin: 0 0 0.6rem;
+  color: var(--del-primary);
+  margin: 0 0 0.55rem;
 }
 
 .texto {
-  font-size: 0.9rem;
-  color: #64748b;
-  line-height: 1.5;
-  margin: 0 0 1.5rem;
+  font-size: 0.88rem;
+  color: #475569;
+  line-height: 1.55;
+  margin: 0 0 1.25rem;
+}
+
+.avisoBloqueo {
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #92400e;
+  border-radius: 10px;
+  padding: 0.75rem 0.9rem;
+  font-size: 0.8rem;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 1.25rem;
+}
+
+.btnUpgrade {
+  border: none;
+  background: var(--del-primary);
+  color: #ffffff;
+  font-size: 0.76rem;
+  font-weight: 600;
+  padding: 6px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  flex-shrink: 0;
 }
 
 .acciones {
   display: flex;
-  gap: 0.6rem;
+  gap: 0.65rem;
 }
 
 .btnCancelar,
 .btnEliminar {
   flex: 1;
   border: none;
-  padding: 0.7rem 1rem;
+  padding: 0.72rem 1rem;
   border-radius: 10px;
   font-weight: 600;
-  font-size: 0.9rem;
+  font-size: 0.88rem;
   cursor: pointer;
-  transition: opacity 0.15s ease;
+  transition: background-color 0.15s ease, opacity 0.15s ease;
 }
 
 .btnCancelar {
   background: #f1f5f9;
   color: #334155;
+  border: 1px solid #cbd5e1;
 }
 
-.btnCancelar:hover {
+.btnCancelar:hover:not(:disabled) {
   background: #e2e8f0;
 }
 
 .btnEliminar {
-  background: #dc2626;
+  background: var(--del-accent);
   color: #ffffff;
 }
 
-.btnEliminar:hover {
-  background: #b91c1c;
+.btnEliminar:hover:not(:disabled) {
+  opacity: 0.9;
 }
 
 .btnCancelar:disabled,
 .btnEliminar:disabled {
-  opacity: 0.6;
+  opacity: 0.5;
   cursor: not-allowed;
+}
+
+@media (max-width: 480px) {
+  .tarjeta {
+    padding: 1.4rem 1.2rem;
+    border-radius: 14px;
+  }
+
+  .avisoBloqueo {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .acciones {
+    flex-direction: column-reverse;
+  }
 }
