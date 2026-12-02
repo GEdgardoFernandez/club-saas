@@ -1,4 +1,5 @@
 # ──────────────────────────────────────────────
+# backend/controllers/pago_controller.py
 # Controlador de socios
 # Maneja todas las operaciones de socios:
 # - Listar socios (todos, por club, por disciplina)

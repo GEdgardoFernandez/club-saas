@@ -1,0 +1,81 @@
+# ──────────────────────────────────────────────
+# backend/models/club.py
+# Entidad raíz (Tenant) para arquitectura Multi-Club
+# ──────────────────────────────────────────────
+
+from datetime import datetime, timezone
+from cryptography.fernet import Fernet, InvalidToken
+from config.database import db
+from config.settings import Settings
+
+
+class Club(db.Model):
+    __tablename__ = 'clubes'
+
+    id = db.Column(db.Integer, primary_key=True)
+    nombre = db.Column(db.String(120), nullable=False)
+    slug = db.Column(db.String(50), unique=True, nullable=False, index=True)
+    prefijo_socio = db.Column(db.String(10), nullable=False)  # Ej: "COD", "AUS", "LOM"
+    logo_url = db.Column(db.String(255), nullable=True)
+
+    # Geolocalización de la sede para fichaje GPS de profesores
+    latitud = db.Column(db.Numeric(10, 7), nullable=True)
+    longitud = db.Column(db.Numeric(10, 7), nullable=True)
+    radio_metros = db.Column(db.Integer, default=100, nullable=False)
+
+    # Reglas de morosidad configurables por cada institución
+    dias_gracia_suspension = db.Column(db.Integer, default=6, nullable=False)
+    dias_bloqueo_mora = db.Column(db.Integer, default=7, nullable=False)
+    dias_aviso_vencimiento = db.Column(db.Integer, default=10, nullable=False)
+
+    # Credenciales de Mercado Pago del club (guardadas cifradas)
+    mp_access_token_enc = db.Column(db.Text, nullable=True)
+    mp_public_key = db.Column(db.String(255), nullable=True)
+
+    # Estado comercial en tu SaaS
+    activo = db.Column(db.Boolean, default=True, nullable=False)
+    plan_saas = db.Column(db.String(30), default='PRO', nullable=False)
+    created_at = db.Column(db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+    def set_mp_access_token(self, plain_token: str):
+        """Cifra el token de Mercado Pago antes de guardarlo en la base de datos."""
+        if not plain_token:
+            self.mp_access_token_enc = None
+            return
+        if not Settings.ENCRYPTION_KEY:
+            self.mp_access_token_enc = plain_token
+            return
+        fernet = Fernet(Settings.ENCRYPTION_KEY.encode())
+        self.mp_access_token_enc = fernet.encrypt(plain_token.encode()).decode()
+
+    def get_mp_access_token(self) -> str | None:
+        """Descifra el token de Mercado Pago para operar con el SDK."""
+        if not self.mp_access_token_enc:
+            return None
+        if not Settings.ENCRYPTION_KEY:
+            return self.mp_access_token_enc
+        try:
+            fernet = Fernet(Settings.ENCRYPTION_KEY.encode())
+            return fernet.decrypt(self.mp_access_token_enc.encode()).decode()
+        except InvalidToken:
+            print(f"❌ Error: No se pudo descifrar mp_access_token del club {self.id}")
+            return None
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "nombre": self.nombre,
+            "slug": self.slug,
+            "prefijo_socio": self.prefijo_socio,
+            "logo_url": self.logo_url,
+            "latitud": float(self.latitud) if self.latitud is not None else None,
+            "longitud": float(self.longitud) if self.longitud is not None else None,
+            "radio_metros": self.radio_metros,
+            "dias_gracia_suspension": self.dias_gracia_suspension,
+            "dias_bloqueo_mora": self.dias_bloqueo_mora,
+            "dias_aviso_vencimiento": self.dias_aviso_vencimiento,
+            "mp_configurado": bool(self.mp_access_token_enc),
+            "mp_public_key": self.mp_public_key,
+            "activo": self.activo,
+            "plan_saas": self.plan_saas
+        }

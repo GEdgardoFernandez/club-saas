@@ -1,146 +1,186 @@
-from flask import Blueprint, request, jsonify
-from config.database import db
-from models.socio import Socio
-from models.disciplina import Disciplina
-from models.ingreso import Ingreso 
-from datetime import datetime, timedelta, date
+# ──────────────────────────────────────────────
+# backend/controllers/ingreso_controller.py
+# Controlador unificado de ingresos y cupos semanales (Multi-Tenant)
+# ──────────────────────────────────────────────
+
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
+from flask import Blueprint, jsonify, request, g
 from sqlalchemy import func
+from config.database import db
+from config.settings import Settings
+from models.ingreso import Ingreso
+from models.socio import Socio, EstadoSocio
+from models.disciplina import Disciplina
+from middlewares.auth_middleware import token_required
 
-ingresos_bp = Blueprint('ingresos_dashboard', __name__)
+ingreso_bp = Blueprint('ingresos', __name__, url_prefix='/ingresos')
 
-# 🚪 1. Obtener los ingresos del día de hoy para el Dashboard
-@ingresos_bp.route('/hoy', methods=['GET'])
+
+def _inicio_dia_local_utc() -> datetime:
+    """Calcula el inicio del día actual en la zona horaria del club y lo convierte a UTC."""
+    tz = ZoneInfo(Settings.APP_TIMEZONE)
+    ahora_local = datetime.now(tz)
+    inicio_local = ahora_local.replace(hour=0, minute=0, second=0, microsecond=0)
+    return inicio_local.astimezone(timezone.utc)
+
+
+def _inicio_semana_local_utc() -> datetime:
+    """Calcula el lunes a las 00:00 de la semana actual en hora local y lo pasa a UTC."""
+    tz = ZoneInfo(Settings.APP_TIMEZONE)
+    ahora_local = datetime.now(tz)
+    lunes_local = (ahora_local - timedelta(days=ahora_local.weekday())).replace(
+        hour=0, minute=0, second=0, microsecond=0
+    )
+    return lunes_local.astimezone(timezone.utc)
+
+
+@ingreso_bp.route('/hoy', methods=['GET'])
+@token_required
 def obtener_ingresos_hoy():
+    """
+    Devuelve los ingresos del día calendario actual del club autenticado
+    en una sola consulta SQL con JOIN.
+    """
     try:
-        hoy = date.today()
+        club_id = g.current_user['club_id']
+        inicio_hoy_utc = _inicio_dia_local_utc()
+
+        registros = (
+            db.session.query(Ingreso, Socio)
+            .outerjoin(Socio, Ingreso.socio_id == Socio.id)
+            .filter(
+                Ingreso.club_id == club_id,
+                Ingreso.fecha_hora >= inicio_hoy_utc
+            )
+            .order_by(Ingreso.fecha_hora.desc())
+            .all()
+        )
+
+        permitidos = 0
+        denegados = 0
         lista_ingresos = []
-        
-        print("🔍 Intento de lectura de la tabla Ingreso...")
-        try:
-            ingresos_db = Ingreso.query.all()
-        except Exception as query_err:
-            print(f"❌ Error al consultar la tabla Ingreso: {str(query_err)}")
-            # Si la tabla está vacía o falla, devolvemos lista vacía para no romper el front
-            return jsonify({"ingresos": []}), 200
 
-        print(f"📊 Total de registros encontrados: {len(ingresos_db)}")
+        for ingreso, socio in registros:
+            estado = (ingreso.resultado or 'permitido').lower()
+            if estado == 'permitido':
+                permitidos += 1
+            elif estado == 'denegado':
+                denegados += 1
 
-        for ingreso in ingresos_db:
-            # Detectamos dinámicamente el campo de fecha
-            fecha_obj = None
-            for campo in ['fecha_ingreso', 'fecha_hora', 'created_at']:
-                if hasattr(ingreso, campo):
-                    fecha_obj = getattr(ingreso, campo)
-                    break
-            
-            # Si no hay fecha o no coincide con el día de hoy, pasamos al siguiente
-            if not fecha_obj:
-                continue
-                
-            # Convertimos a objeto date seguro si viene como datetime
-            if hasattr(fecha_obj, 'date'):
-                if fecha_obj.date() != hoy:
-                    continue
-            else:
-                # Si viene como string de Supabase
-                try:
-                    if str(fecha_obj)[:10] != str(hoy):
-                        continue
-                except:
-                    continue
-
-            # Búsqueda segura del socio
-            nombre_socio = "Socio Desconocido"
-            club_socio = "General"
-            
-            if getattr(ingreso, 'socio_id', None):
-                try:
-                    socio = Socio.query.get(ingreso.socio_id)
-                    if socio:
-                        nombre_socio = socio.nombre_apellido
-                        club_socio = socio.club
-                except Exception as socio_err:
-                    print(f"⚠️ No se pudo obtener el socio ID {ingreso.socio_id}: {str(socio_err)}")
-
-            # Búsqueda segura de la disciplina si no tiene club asignado
-            if not club_socio and getattr(ingreso, 'disciplina_id', None):
-                try:
-                    disc = Disciplina.query.get(ingreso.disciplina_id)
-                    if disc:
-                        club_socio = disc.nombre
-                except:
-                    pass
-
-            # Mapeo limpio hacia el frontend
             lista_ingresos.append({
                 "id": ingreso.id,
                 "socio_id": ingreso.socio_id,
-                "nombre": nombre_socio,
-                "club": club_socio or "General",
-                "resultado": getattr(ingreso, 'resultado', 'permitido') or 'permitido',
-                "motivo": getattr(ingreso, 'motivo', None),
-                "fecha_hora": fecha_obj.isoformat() if hasattr(fecha_obj, 'isoformat') else str(fecha_obj)
+                "numero_socio": socio.numero_socio if socio else None,
+                "nombre": socio.nombre_apellido if socio else "Socio Desconocido",
+                "disciplina": ingreso.disciplina,
+                "metodo_acceso": ingreso.metodo_acceso,
+                "resultado": estado,
+                "motivo": ingreso.motivo,
+                "fecha_hora": ingreso.fecha_hora.isoformat() if ingreso.fecha_hora else None
             })
-            
-        # Ordenamos los ingresos del día de más reciente a más antiguo
-        try:
-            lista_ingresos.sort(key=lambda x: x['fecha_hora'], reverse=True)
-        except:
-            pass
 
-        return jsonify({"ingresos": lista_ingresos}), 200
-        
+        return jsonify({
+            "total": len(lista_ingresos),
+            "permitidos": permitidos,
+            "denegados": denegados,
+            "ingresos": lista_ingresos
+        }), 200
+
     except Exception as e:
-        import traceback
-        print("\n❌ ─── ERROR CRÍTICO FINAL EN GET /INGRESOS/HOY ───")
-        traceback.print_exc()
-        print("──────────────────────────────────────────────\n")
-        return jsonify({"error": f"Error interno crítico: {str(e)}"}), 500
+        db.session.rollback()
+        print(f"❌ Error en GET /ingresos/hoy: {e}")
+        return jsonify({"error": "Error interno al obtener los ingresos de hoy"}), 500
 
 
-# 📝 2. Registrar un nuevo ingreso manual o por formulario
-@ingresos_bp.route('/registrar', methods=['POST'])
+@ingreso_bp.route('/registrar', methods=['POST'])
+@token_required
 def registrar_ingreso():
-    data = request.get_json()
-    if not data:
-        return jsonify({"error": "No se recibieron datos"}), 400
+    """
+    Registra un ingreso manual o desde recepción validando:
+    1. Pertenencia de socio y disciplina al club autenticado.
+    2. Estado de cuota, apto médico y comportamiento.
+    3. Límite semanal de accesos configurado en la disciplina (ej: Gimnasio 2x/3x semana).
+    """
+    try:
+        club_id = g.current_user['club_id']
+        data = request.get_json(silent=True) or {}
 
-    socio_id = data.get("socio_id")
-    disciplina_id = data.get("disciplina_id") 
-    
-    socio = Socio.query.get(socio_id)
-    disciplina = Disciplina.query.get(disciplina_id)
-    
-    if not socio or not disciplina:
-        return jsonify({"error": "Socio o Disciplina no encontrados"}), 404
+        socio_id = data.get("socio_id")
+        disciplina_id = data.get("disciplina_id")
+        metodo_acceso = str(data.get("metodo_acceso", "manual")).lower()
 
-    # Verificar si la disciplina tiene un límite semanal de accesos
-    if disciplina.limite_semanal is not None:
-        hoy = datetime.now()
-        inicio_semana = hoy - timedelta(days=hoy.weekday())
-        inicio_semana = inicio_semana.replace(hour=0, minute=0, second=0, microsecond=0)
-        
-        ingresos_esta_semana = db.session.query(func.count(Ingreso.id))\
-            .filter(Ingreso.socio_id == socio_id)\
-            .filter(Ingreso.disciplina_id == disciplina_id)\
-            .filter(Ingreso.fecha_ingreso >= inicio_semana).scalar() or 0
-            
-        if ingresos_esta_semana >= disciplina.limite_semanal:
+        if not socio_id or not disciplina_id:
+            return jsonify({"error": "Los campos 'socio_id' y 'disciplina_id' son obligatorios"}), 400
+
+        socio = Socio.query.filter_by(id=socio_id, club_id=club_id, activo=True).first()
+        disciplina = Disciplina.query.filter_by(id=disciplina_id, club_id=club_id, activo=True).first()
+
+        if not socio or not disciplina:
+            return jsonify({"error": "Socio o disciplina no encontrados en este club"}), 404
+
+        socio.actualizar_estado()
+        ahora_utc = datetime.now(timezone.utc)
+        motivo_denegacion = None
+
+        # 1. Validación de estado administrativo del socio
+        if socio.estado_dinamico == EstadoSocio.DENEGADO:
+            motivo_denegacion = "Cuota vencida — supera los días de tolerancia del club"
+        elif not socio.apto_medico:
+            motivo_denegacion = "Apto médico vencido o pendiente"
+        elif not socio.apto_comportamiento:
+            motivo_denegacion = "Sanción disciplinaria activa"
+
+        # 2. Validación de límite semanal de la disciplina (solo si pasó las validaciones previas)
+        if not motivo_denegacion and disciplina.limite_semanal is not None:
+            inicio_semana_utc = _inicio_semana_local_utc()
+
+            ingresos_esta_semana = (
+                db.session.query(func.count(Ingreso.id))
+                .filter(
+                    Ingreso.club_id == club_id,
+                    Ingreso.socio_id == socio.id,
+                    Ingreso.disciplina == disciplina.nombre,
+                    Ingreso.resultado == 'permitido',
+                    Ingreso.fecha_hora >= inicio_semana_utc
+                )
+                .scalar()
+            ) or 0
+
+            if ingresos_esta_semana >= disciplina.limite_semanal:
+                motivo_denegacion = (
+                    f"Límite de plan excedido ({ingresos_esta_semana}/{disciplina.limite_semanal} ingresos esta semana)"
+                )
+
+        resultado = 'denegado' if motivo_denegacion else 'permitido'
+
+        nuevo_ingreso = Ingreso(
+            club_id=club_id,
+            socio_id=socio.id,
+            disciplina=disciplina.nombre,
+            metodo_acceso=metodo_acceso,
+            resultado=resultado,
+            motivo=motivo_denegacion,
+            fecha_hora=ahora_utc
+        )
+        db.session.add(nuevo_ingreso)
+        db.session.commit()
+
+        if motivo_denegacion:
             return jsonify({
+                "acceso": False,
                 "status": "DENEGADO",
-                "motivo": f"Límite de plan excedido. Ya ingresó {ingresos_esta_semana} veces de las {disciplina.limite_semanal} permitidas esta semana."
+                "motivo": motivo_denegacion
             }), 403
 
-    # Se registra el ingreso exitoso si pasa las validaciones
-    nuevo_ingreso = Ingreso(
-        socio_id=socio_id,
-        disciplina_id=disciplina_id,
-        fecha_ingreso=datetime.now()
-    )
-    db.session.add(nuevo_ingreso)
-    db.session.commit()
-    
-    return jsonify({
-        "status": "PERMITIDO",
-        "mensaje": f"Ingreso exitoso a {disciplina.nombre}"
-    }), 201
+        return jsonify({
+            "acceso": True,
+            "status": "PERMITIDO",
+            "advertencia": socio.estado_dinamico == EstadoSocio.SUSPENDIDO,
+            "mensaje": f"Ingreso exitoso a {disciplina.nombre}"
+        }), 201
+
+    except Exception as e:
+        db.session.rollback()
+        print(f"❌ Error en POST /ingresos/registrar: {e}")
+        return jsonify({"error": "Error interno al registrar el ingreso"}), 500

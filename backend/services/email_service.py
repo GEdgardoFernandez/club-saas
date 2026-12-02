@@ -1,36 +1,65 @@
 # ──────────────────────────────────────────────
-# services/email_service.py
-# Envío de mails por SMTP.
-#
-# Variables de entorno:
-#   SMTP_HOST, SMTP_PORT (587 por defecto), SMTP_USER, SMTP_PASSWORD
-#   MAIL_FROM (opcional, por defecto SMTP_USER)
-#   RECORDATORIOS_DRY_RUN=true  -> no envía nada, solo loguea (para probar)
+# backend/services/email_service.py
+# Envío de correos SMTP (Multi-Tenant con fallback global)
 # ──────────────────────────────────────────────
 
 import logging
 import os
 import smtplib
 from email.message import EmailMessage
+from email.utils import formataddr
+from config.settings import Settings
 
 logger = logging.getLogger(__name__)
 
 
-def enviar_email(destinatario, asunto, texto, html=None):
-    """Envía un mail. Lanza excepción si falla (el que llama decide qué hacer)."""
-    if os.getenv("RECORDATORIOS_DRY_RUN", "false").lower() == "true":
-        logger.info("[DRY RUN] Mail a %s | %s", destinatario, asunto)
+def enviar_email(
+    destinatario: str,
+    asunto: str,
+    texto: str,
+    html: str | None = None,
+    smtp_config: dict | None = None,
+    remitente_nombre: str | None = None,
+):
+    """
+    Envía un correo electrónico por SMTP.
+    `smtp_config` permite pasar credenciales propias del club; si no se pasan,
+    utiliza las variables de entorno / Settings del SaaS.
+    """
+    if not destinatario:
+        raise ValueError("Destinatario de correo vacío")
+
+    if os.getenv("RECORDATORIOS_DRY_RUN", "false").strip().lower() == "true":
+        logger.info("[DRY RUN] Mail a %s | Asunto: %s", destinatario, asunto)
         return
 
-    host = os.environ["SMTP_HOST"]
-    port = int(os.getenv("SMTP_PORT", "587"))
-    usuario = os.environ["SMTP_USER"]
-    password = os.environ["SMTP_PASSWORD"]
-    remitente = os.getenv("MAIL_FROM", usuario)
+    cfg = smtp_config or {}
+    host = cfg.get("host") or os.getenv("SMTP_HOST")
+    port_raw = cfg.get("port") or os.getenv("SMTP_PORT", "587")
+    usuario = cfg.get("user") or os.getenv("SMTP_USER")
+    password = cfg.get("password") or os.getenv("SMTP_PASSWORD")
+    correo_remitente = (
+        cfg.get("mail_from")
+        or os.getenv("MAIL_FROM")
+        or usuario
+        or Settings.DEFAULT_MAIL_SENDER
+    )
+
+    if not host or not usuario or not password:
+        raise RuntimeError(
+            "Configuración SMTP incompleta: faltan SMTP_HOST, SMTP_USER o SMTP_PASSWORD"
+        )
+
+    port = int(port_raw)
+    from_header = (
+        formataddr((remitente_nombre.strip(), correo_remitente))
+        if remitente_nombre and remitente_nombre.strip()
+        else correo_remitente
+    )
 
     msg = EmailMessage()
     msg["Subject"] = asunto
-    msg["From"] = remitente
+    msg["From"] = from_header
     msg["To"] = destinatario
     msg.set_content(texto)
     if html:

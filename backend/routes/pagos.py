@@ -1,28 +1,84 @@
-import os
-from flask import Blueprint, request, jsonify
-import mercadopago
+# ──────────────────────────────────────────────
+# backend/routes/pagos.py
+# Boletería y cobros con Mercado Pago (Multi-Tenant)
+# Cada club opera con su propio Access Token y datos aislados
+# ──────────────────────────────────────────────
 
-# Definir el Blueprint para las rutas de pagos
+import os
+from decimal import Decimal, InvalidOperation
+from flask import Blueprint, request, jsonify, g
+import mercadopago
+from config.database import db
+from config.settings import Settings
+from models.club import Club
+from models.pago_entrada import PagoEntrada
+from middlewares.auth_middleware import token_required
+
 pagos_bp = Blueprint('pagos_bp', __name__)
 
-# 🔧 CORRECCIÓN: Usar una variable de entorno limpia y dejar el token de prueba como fallback seguro
-access_token = os.environ.get("MP_ACCESS_TOKEN", "TEST-7c54d9f9-8509-4c54-ab37-95ab3759b846")
-sdk = mercadopago.SDK(access_token)
+FRONTEND_BASE_URL = os.getenv(
+    "FRONTEND_BASE_URL",
+    Settings.CORS_ORIGINS[0] if Settings.CORS_ORIGINS else "http://localhost:8000"
+).rstrip("/")
+
+
+def _obtener_sdk_club(club: Club):
+    """
+    Construye el SDK de Mercado Pago usando el Access Token descifrado del club.
+    Solo en entorno de desarrollo permite usar MP_TEST_ACCESS_TOKEN si el club aún no configuró el suyo.
+    """
+    token = club.get_mp_access_token()
+    if not token and not Settings.IS_PRODUCTION:
+        token = os.getenv("MP_TEST_ACCESS_TOKEN")
+
+    if not token:
+        return None
+    return mercadopago.SDK(token)
+
 
 @pagos_bp.route('/crear-preferencia-pago', methods=['POST'])
+@token_required
 def crear_preferencia_pago():
+    """
+    Crea una preferencia de pago en Mercado Pago para boletería/entradas
+    usando la cuenta recaudadora configurada por el club autenticado.
+    """
     try:
-        data = request.get_json()
+        club_id = g.current_user['club_id']
+        club = Club.query.get(club_id)
+        if not club or not club.activo:
+            return jsonify({"success": False, "error": "Institución no encontrada o inactiva"}), 403
+
+        sdk = _obtener_sdk_club(club)
+        if not sdk:
+            return jsonify({
+                "success": False,
+                "error": "Este club aún no tiene configuradas sus credenciales de Mercado Pago"
+            }), 400
+
+        data = request.get_json(silent=True) or {}
         if not data:
             return jsonify({"success": False, "error": "No se recibieron datos JSON"}), 400
-        
-        tipo_entrada = data.get('tipo_entrada', 'local')
-        precio = float(data.get('precio', 0))
-        dni_socio = data.get('dni_socio', None)
-        cantidad = int(data.get('cantidad', 1))
-        referencia_id = data.get('referencia_id', dni_socio)
-        
-        titulo = "Entrada Socio - Local (Club CO.DE.BA.)" if tipo_entrada == 'local' else "Entrada General - Visitante (Club CO.DE.BA.)"
+
+        tipo_entrada = str(data.get('tipo_entrada', 'local')).strip().lower()
+        if tipo_entrada not in ('local', 'visitante'):
+            return jsonify({"success": False, "error": "Tipo de entrada inválido ('local' o 'visitante')"}), 400
+
+        try:
+            precio_total = Decimal(str(data.get('precio', 0)))
+            cantidad = int(data.get('cantidad', 1))
+        except (InvalidOperation, TypeError, ValueError):
+            return jsonify({"success": False, "error": "Precio o cantidad inválidos"}), 400
+
+        if precio_total <= Decimal('0') or cantidad < 1:
+            return jsonify({"success": False, "error": "El precio y la cantidad deben ser mayores a 0"}), 400
+
+        dni_socio = str(data.get('dni_socio')).strip() if data.get('dni_socio') else None
+        referencia_id = str(data.get('referencia_id') or dni_socio or '').strip() or None
+
+        etiqueta_tipo = "Entrada Socio - Local" if tipo_entrada == 'local' else "Entrada General - Visitante"
+        titulo = f"{etiqueta_tipo} ({club.nombre})"
+        precio_unitario = float((precio_total / Decimal(str(cantidad))).quantize(Decimal('0.01')))
 
         preference_data = {
             "items": [
@@ -30,37 +86,37 @@ def crear_preferencia_pago():
                     "title": titulo,
                     "quantity": cantidad,
                     "currency_id": "ARS",
-                    "unit_price": precio / cantidad if cantidad > 0 else precio
+                    "unit_price": precio_unitario
                 }
             ],
+            "external_reference": f"club:{club.id}|tipo:{tipo_entrada}|ref:{referencia_id or ''}",
             "metadata": {
+                "club_id": club.id,
+                "club_slug": club.slug,
                 "tipo_entrada": tipo_entrada,
                 "dni_socio": dni_socio,
                 "referencia_id": referencia_id,
                 "cantidad": cantidad,
-                "precio_total": precio
+                "precio_total": float(precio_total)
             },
             "back_urls": {
-                "success": "https://sistemacodeba-production.up.railway.app/pago-exitoso",
-                "failure": "https://sistemacodeba-production.up.railway.app/pago-fallido",
-                "pending": "https://sistemacodeba-production.up.railway.app/pago-pendiente"
+                "success": f"{FRONTEND_BASE_URL}/pago-exitoso",
+                "failure": f"{FRONTEND_BASE_URL}/pago-fallido",
+                "pending": f"{FRONTEND_BASE_URL}/pago-pendiente"
             },
             "auto_return": "approved",
         }
 
-        # Petición a Mercado Pago
         preference_response = sdk.preference().create(preference_data)
-        
-        # 🛡️ Blindaje para capturar la respuesta del SDK de forma segura
-        response_content = preference_response.get("response")
-        
-        if not response_content or 'init_point' not in response_content:
-            print("❌ Error de Mercado Pago:", preference_response)
+        response_content = preference_response.get("response") or {}
+
+        if 'init_point' not in response_content:
+            print("❌ Error de Mercado Pago al crear preferencia:", preference_response)
             return jsonify({
-                "success": False, 
-                "error": "Mercado Pago rechazó la preferencia. Verifique credenciales."
+                "success": False,
+                "error": "Mercado Pago rechazó la preferencia. Verificá las credenciales del club."
             }), 400
-        
+
         return jsonify({
             "success": True,
             "preference_id": response_content.get('id'),
@@ -68,45 +124,68 @@ def crear_preferencia_pago():
         }), 200
 
     except Exception as e:
-        import traceback
-        traceback.print_exc()
-        return jsonify({
-            "success": False,
-            "error": str(e)
-        }), 500
+        print(f"❌ Error en POST /crear-preferencia-pago: {e}")
+        return jsonify({"success": False, "error": "Error interno al generar la preferencia de pago"}), 500
 
 
-@pagos_bp.route('/webhook-mp', methods=['POST'])
-def webhook_mp():
+@pagos_bp.route('/webhook-mp/<club_slug>', methods=['POST'])
+def webhook_mp(club_slug):
+    """
+    Webhook de Mercado Pago aislado por club_slug.
+    Consulta el pago directamente en la API de Mercado Pago usando el token del club
+    y registra la entrada aprobada de forma idempotente.
+    """
     try:
-        data = request.json
-        if data and data.get('type') == 'payment':
-            payment_id = data.get('data', {}).get('id')
-            
-            payment_response = sdk.payment().get(payment_id)
-            payment = payment_response.get("response")
-            
-            if payment and payment.get('status') == 'approved':
-                metadata = payment.get('metadata', {})
-                tipo_entrada = metadata.get('tipo_entrada')
-                dni_socio = metadata.get('dni_socio')
-                precio_total = payment.get('transaction_amount')
-                
-                # Nota: Asegúrate de tener importada y configurada tu conexión a la DB globalmente
-                cursor = conexion.cursor()
-                cursor.execute(
-                    """
-                    INSERT INTO pagos_entradas 
-                    (preference_id, tipo_entrada, dni_socio, precio, estado, fecha_creacion) 
-                    VALUES (%s, %s, %s, %s, 'aprobado', CURRENT_TIMESTAMP)
-                    """,
-                    (str(payment_id), tipo_entrada, dni_socio, precio_total)
-                )
-                conexion.commit()
-                cursor.close()
-                
-    except Exception as e:
-        print("Error al procesar el webhook de pago:", str(e))
-        return jsonify({"success": False, "error": str(e)}), 500
+        club = Club.query.filter_by(slug=club_slug.lower().strip(), activo=True).first()
+        if not club:
+            return jsonify({"error": "Club no encontrado"}), 404
 
-    return '', 200
+        sdk = _obtener_sdk_club(club)
+        if not sdk:
+            return jsonify({"error": "Credenciales de Mercado Pago no configuradas para el club"}), 400
+
+        data = request.get_json(silent=True) or {}
+        if data.get('type') != 'payment':
+            return '', 200
+
+        payment_id = data.get('data', {}).get('id')
+        if not payment_id:
+            return '', 200
+
+        payment_id_str = str(payment_id)
+
+        # Idempotencia: si ya procesamos este payment_id para este club, no duplicamos el registro
+        existente = PagoEntrada.query.filter_by(club_id=club.id, payment_id=payment_id_str).first()
+        if existente:
+            return '', 200
+
+        payment_response = sdk.payment().get(payment_id)
+        payment = payment_response.get("response") or {}
+
+        if payment.get('status') == 'approved':
+            metadata = payment.get('metadata') or {}
+            tipo_entrada = metadata.get('tipo_entrada') or 'local'
+            dni_socio = metadata.get('dni_socio')
+            cantidad = int(metadata.get('cantidad') or 1)
+            monto_aprobado = Decimal(str(payment.get('transaction_amount') or 0))
+            preference_id = payment.get('order', {}).get('id')
+
+            nueva_entrada = PagoEntrada(
+                club_id=club.id,
+                payment_id=payment_id_str,
+                preference_id=str(preference_id) if preference_id else None,
+                tipo_entrada=tipo_entrada,
+                dni_socio=dni_socio,
+                cantidad=cantidad,
+                precio=monto_aprobado,
+                estado='aprobado'
+            )
+            db.session.add(nueva_entrada)
+            db.session.commit()
+
+        return '', 200
+
+    except Exception as e:
+        db.session.rollback()
+        print(f"❌ Error en webhook_mp ({club_slug}): {e}")
+        return jsonify({"success": False, "error": "Error al procesar el webhook de pago"}), 500

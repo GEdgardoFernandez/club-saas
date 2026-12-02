@@ -1,40 +1,30 @@
-# ──────────────────────────────────────────────
-# Historial de todos los ingresos al club
-# Registra cada intento de acceso con su resultado
-# ──────────────────────────────────────────────
-
+from datetime import datetime, timezone
 from config.database import db
-from datetime import datetime
+
 
 class Ingreso(db.Model):
     __tablename__ = 'ingresos'
+    __table_args__ = (
+        db.Index('ix_ingresos_club_fecha', 'club_id', 'fecha_hora'),
+    )
 
     id = db.Column(db.Integer, primary_key=True)
-
-    # Socio que intentó ingresar (A través de este id se obtiene el club, nombre, etc.)
-    socio_id = db.Column(db.Integer, db.ForeignKey('socios.id'), nullable=False)
-
-    # Disciplina a la que ingresó
-    disciplina = db.Column(db.String(50))
-
-    # Cómo se identificó: 'qr', 'dni', 'numero_socio'
-    metodo_acceso = db.Column(db.String(20))
-
-    # Si pudo entrar o no: 'permitido' o 'denegado'
-    resultado = db.Column(db.String(20))
-
-    # Por qué se denegó si fue el caso (ejemplo: 'cuota vencida', 'apto médico vecido'
-    motivo = db.Column(db.Text)
-
-    fecha_hora = db.Column(db.DateTime, default=datetime.utcnow)
+    club_id = db.Column(db.Integer, db.ForeignKey('clubes.id'), nullable=False, index=True)
+    socio_id = db.Column(db.Integer, db.ForeignKey('socios.id'), nullable=False, index=True)
+    disciplina = db.Column(db.String(50), nullable=True)
+    metodo_acceso = db.Column(db.String(20), nullable=False)  # qr, dni, numero_socio
+    resultado = db.Column(db.String(20), nullable=False)      # permitido, denegado
+    motivo = db.Column(db.Text, nullable=True)
+    fecha_hora = db.Column(db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
     def to_dict(self):
         return {
             'id': self.id,
+            'club_id': self.club_id,
             'socio_id': self.socio_id,
             'disciplina': self.disciplina,
             'metodo_acceso': self.metodo_acceso,
             'resultado': self.resultado,
             'motivo': self.motivo,
-            'fecha_hora': str(self.fecha_hora)
+            'fecha_hora': self.fecha_hora.isoformat() if self.fecha_hora else None
         }

@@ -1,77 +1,117 @@
-from flask import Blueprint, request, jsonify
+# ──────────────────────────────────────────────
+# backend/routes/usuarios.py
+# Gestión de usuarios (ADMIN / RECEPCIONISTA) por club
+# Aislado por club_id, con contraseñas hasheadas y baja lógica
+# ──────────────────────────────────────────────
+
+from flask import Blueprint, request, jsonify, g
+from sqlalchemy.exc import IntegrityError
+from werkzeug.security import generate_password_hash
 from config.database import db
 from models.usuario import Usuario
-from datetime import datetime  # 👈 Importamos datetime para procesar la fecha
+from middlewares.auth_middleware import token_required, roles_allowed
 
 usuarios_bp = Blueprint('usuarios_bp', __name__, url_prefix='/usuarios')
 
-# 👥 OBTENER TODOS LOS USUARIOS
+ROLES_PERMITIDOS_CLUB = {'ADMIN', 'RECEPCIONISTA'}
+
+
 @usuarios_bp.route('', methods=['GET'])
+@token_required
+@roles_allowed(['ADMIN'])
 def obtener_usuarios():
+    """Devuelve los usuarios pertenecientes al club del administrador autenticado."""
     try:
-        usuarios = Usuario.query.all()
-        return jsonify([u.to_dict() for u in usuarios]), 200
-    except Exception as e:
-        print(f"❌ Error en GET /usuarios: {str(e)}") # Log en consola
-        return jsonify({"error": f"Error al obtener usuarios: {str(e)}"}), 500
-
-# ➕ CREAR UN NUEVO USUARIO
-@usuarios_bp.route('', methods=['POST'])
-def crear_usuario():
-    datos = request.json
-    try:
-        # 1. Validamos si el email ya existe
-        if Usuario.query.filter_by(email=datos.get('email')).first():
-            return jsonify({"error": "El correo electrónico ya está registrado"}), 400
-        
-        # 2. Inicializamos el objeto del modelo
-        nuevo_usuario = Usuario(
-            nombre=datos.get('nombre'),
-            email=datos.get('email'),
-            password=datos.get('password'),
-            rol=datos.get('rol', 'recepcionista'),
-            activo=datos.get('activo', True)
+        club_id = g.current_user['club_id']
+        usuarios = (
+            Usuario.query
+            .filter_by(club_id=club_id)
+            .order_by(Usuario.id.asc())
+            .all()
         )
-        
-        # 3. 🛠️ CORRECCIÓN DE FECHA: Convertimos el string 'YYYY-MM-DD' a un objeto date de Python
-        fecha_str = datos.get('created_at')
-        if fecha_str and hasattr(nuevo_usuario, 'created_at'):
-            try:
-                # Convierte "2026-06-23" en un objeto real de fecha que SQLAlchemy entiende
-                nuevo_usuario.created_at = datetime.strptime(fecha_str, "%Y-%m-%d").date()
-            except ValueError:
-                print("⚠️ Formato de fecha recibido inválido, se usará la fecha por defecto de la DB.")
+        return jsonify([u.to_dict() for u in usuarios]), 200
 
-        # 4. Guardamos en la base de datos
+    except Exception as e:
+        db.session.rollback()
+        print(f"❌ Error en GET /usuarios: {e}")
+        return jsonify({"error": "Error interno al obtener los usuarios"}), 500
+
+
+@usuarios_bp.route('', methods=['POST'])
+@token_required
+@roles_allowed(['ADMIN'])
+def crear_usuario():
+    """Crea un nuevo usuario (ADMIN o RECEPCIONISTA) asociado al club autenticado."""
+    try:
+        club_id = g.current_user['club_id']
+        datos = request.get_json(silent=True) or {}
+
+        nombre = str(datos.get('nombre', '')).strip()
+        email = str(datos.get('email', '')).strip().lower()
+        password = str(datos.get('password', ''))
+        rol = str(datos.get('rol', 'RECEPCIONISTA')).strip().upper()
+
+        if not nombre or not email or not password:
+            return jsonify({"error": "Los campos 'nombre', 'email' y 'password' son obligatorios"}), 400
+
+        if len(password) < 6:
+            return jsonify({"error": "La contraseña debe tener al menos 6 caracteres"}), 400
+
+        if rol not in ROLES_PERMITIDOS_CLUB:
+            return jsonify({
+                "error": f"Rol inválido. Roles permitidos: {', '.join(ROLES_PERMITIDOS_CLUB)}"
+            }), 400
+
+        if Usuario.query.filter_by(email=email).first():
+            return jsonify({"error": "El correo electrónico ya está registrado"}), 409
+
+        nuevo_usuario = Usuario(
+            club_id=club_id,
+            nombre=nombre,
+            email=email,
+            password=generate_password_hash(password),
+            rol=rol,
+            activo=bool(datos.get('activo', True))
+        )
+
         db.session.add(nuevo_usuario)
         db.session.commit()
-        
+
         return jsonify({
-            "mensaje": "Usuario creado con éxito", 
+            "mensaje": "Usuario creado con éxito",
             "usuario": nuevo_usuario.to_dict()
         }), 201
-        
-    except Exception as e:
-        db.session.rollback()
-        # 🚨 CLAVE: Esto imprimirá el error real en tu terminal de Flask para que sepamos qué falló
-        print("====== ❌ ERROR EN POST /USUARIOS ======")
-        import traceback
-        traceback.print_exc()
-        print("========================================")
-        return jsonify({"error": f"Error interno en el servidor: {str(e)}"}), 500
 
-# ❌ ELIMINAR UN USUARIO
-@usuarios_bp.route('/<int:id>', methods=['DELETE'])
-def eliminar_usuario(id):
-    try:
-        usuario = Usuario.query.get(id)
-        if not usuario:
-            return jsonify({"error": "Usuario no encontrado"}), 404
-            
-        db.session.delete(usuario)
-        db.session.commit()
-        return jsonify({"mensaje": "Usuario eliminado correctamente"}), 200
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify({"error": "El correo electrónico ya está registrado"}), 409
     except Exception as e:
         db.session.rollback()
-        print(f"❌ Error en DELETE /usuarios: {str(e)}")
-        return jsonify({"error": f"Error al eliminar: {str(e)}"}), 500
+        print(f"❌ Error en POST /usuarios: {e}")
+        return jsonify({"error": "Error interno al crear el usuario"}), 500
+
+
+@usuarios_bp.route('/<int:id>', methods=['DELETE'])
+@token_required
+@roles_allowed(['ADMIN'])
+def eliminar_usuario(id):
+    """Desactiva (baja lógica) un usuario del club autenticado."""
+    try:
+        club_id = g.current_user['club_id']
+        usuario_actual_id = g.current_user['user_id']
+
+        if id == usuario_actual_id:
+            return jsonify({"error": "No podés desactivar tu propio usuario"}), 400
+
+        usuario = Usuario.query.filter_by(id=id, club_id=club_id).first()
+        if not usuario:
+            return jsonify({"error": "Usuario no encontrado en esta institución"}), 404
+
+        usuario.activo = False
+        db.session.commit()
+        return jsonify({"mensaje": "Usuario desactivado correctamente"}), 200
+
+    except Exception as e:
+        db.session.rollback()
+        print(f"❌ Error en DELETE /usuarios/{id}: {e}")
+        return jsonify({"error": "Error interno al desactivar el usuario"}), 500

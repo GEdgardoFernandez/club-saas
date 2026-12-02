@@ -1,202 +1,278 @@
-import uuid
+# ──────────────────────────────────────────────
+# backend/routes/socios.py
+# Gestión de socios, fotos en Supabase Storage y control de acceso
+# Aislado por club_id para arquitectura Multi-Tenant
+# ──────────────────────────────────────────────
+
 import base64
 import re
 import unicodedata
-from flask import Blueprint, request, jsonify
+from datetime import datetime, timedelta, timezone
+from flask import Blueprint, request, jsonify, g
+from sqlalchemy import or_
+from sqlalchemy.exc import IntegrityError
 from config.database import db
+from config.supabase import subir_archivo_club, obtener_url_firmada
+from models.club import Club
 from models.socio import Socio, EstadoSocio, expirar_socios_vencidos
 from models.disciplina import Disciplina
 from models.cuota import Cuota, TipoCuota, EstadoCuota
 from models.ingreso import Ingreso
-from datetime import datetime, timedelta
-from config.supabase import supabase_client
+from middlewares.auth_middleware import token_required, roles_allowed
 
 socios_bp = Blueprint('socios', __name__, url_prefix='/socios')
 
 
 def normalizar_disciplina_texto(valor):
-    """Red de seguridad: si por algún motivo la disciplina llega como texto libre
-    (sin pasar por el catálogo), la normalizamos igual para evitar duplicados
-    como 'voley' / 'Voley' / 'Vóley'."""
+    """Normaliza texto de disciplina para evitar duplicados como 'voley' / 'Voley' / 'Vóley'."""
     if not valor:
         return None
-    sin_acentos = unicodedata.normalize('NFKD', valor.strip().lower()).encode('ascii', 'ignore').decode('utf-8')
-    if sin_acentos == 'voley':
-        return 'Vóley'
-    if sin_acentos == 'gimnasio':
-        return 'Gimnasio'
-    if sin_acentos == 'newcom':
-        return 'Newcom'
+    sin_acentos = (
+        unicodedata.normalize('NFKD', str(valor).strip().lower())
+        .encode('ascii', 'ignore')
+        .decode('utf-8')
+    )
+    mapeo = {
+        'voley': 'Vóley',
+        'gimnasio': 'Gimnasio',
+        'newcom': 'Newcom',
+    }
+    if sin_acentos in mapeo:
+        return mapeo[sin_acentos]
     if sin_acentos in ('ninguno', ''):
         return None
-    return valor
+    return str(valor).strip()
 
-# 👁️ Ruta para listar todos los socios
-@socios_bp.route('/', methods=['GET'])
-def obtener_todos_los_socios():
-    try:
-        # 🌟 NUEVO: antes de listar, marcamos como DENEGADO a cualquier socio
-        # cuya cuota ya venció y seguía figurando HABILITADO
-        expirar_socios_vencidos()
 
-        lista_socios = Socio.query.all()
-        return jsonify([socio.to_dict() for socio in lista_socios]), 200
-    except Exception as e:
-        import traceback
-        print("\n❌ ─── ERROR REAL EN GET /SOCIOS/ ───")
-        traceback.print_exc()
-        print("────────────────────────────────────────\n")
-        return jsonify({"error": f"Error al obtener el listado de socios: {str(e)}"}), 500
+def generar_numero_socio(club: Club) -> str:
+    """Calcula el próximo número correlativo dentro del club usando su prefijo."""
+    prefijo = (club.prefijo_socio or club.slug[:3] or 'SOC').upper()
+    socios_del_club = Socio.query.filter(
+        Socio.club_id == club.id,
+        Socio.numero_socio.ilike(f'{prefijo}%')
+    ).all()
 
-def generar_numero_socio(club):
-    """Calcula el próximo número de socio disponible según el club (COD o UNA)."""
-    prefijo = 'COD' if club and club.lower() == 'codeba' else 'UNA'
-    
-    socios_del_club = Socio.query.filter(Socio.numero_socio.like(f'{prefijo}%')).all()
-    
     numeros_existentes = []
     for s in socios_del_club:
-        match = re.search(r'\d+', s.numero_socio)
+        match = re.search(r'\d+', s.numero_socio or '')
         if match:
             numeros_existentes.append(int(match.group()))
-    
-    siguiente_numero = max(numeros_existentes) + 1 if numeros_existentes else 1
-    return f"{prefijo}{siguiente_numero}"
 
-# 🌟 Ruta para registrar un nuevo socio (Con soporte para Fotos de Webcam + Supabase)
-@socios_bp.route('/', methods=['POST'])
-def registrar_socio():
-    datos = request.json
-    if not datos:
-        return jsonify({"error": "No se recibieron datos"}), 400
-    
-    id_disciplina = datos.get('disciplina_id')
-    disciplina_db = None
-    if id_disciplina:
-        disciplina_db = Disciplina.query.get(id_disciplina)
+    siguiente = max(numeros_existentes) + 1 if numeros_existentes else 1
+    return f"{prefijo}{siguiente}"
 
-    # 🛡️ Validación segura de la fecha de nacimiento (si se provee)
-    fecha_nacimiento_valida = None
-    fecha_nacimiento_str = datos.get('fecha_nacimiento')
-    if fecha_nacimiento_str:
-        try:
-            fecha_nacimiento_valida = datetime.strptime(fecha_nacimiento_str, '%Y-%m-%d').date()
-        except ValueError:
-            return jsonify({"error": "El formato de fecha de nacimiento debe ser YYYY-MM-DD"}), 400
 
-    # 📷 PROCESAMIENTO DE IMAGEN (WEBCAM BASE64 -> SUPABASE STORAGE)
-    foto_base64 = datos.get('foto') or datos.get('foto_url')
-    url_final_foto = "https://tu-dominio.com/default-avatar.png"  # Fallback por defecto
+def _procesar_foto_socio(club_id: int, foto_entrada: str | None) -> str | None:
+    """Sube imagen base64 a Supabase Storage bajo la carpeta del club o conserva URL/ruta."""
+    if not foto_entrada:
+        return None
 
-    if foto_base64 and foto_base64.startswith('data:image'):
-        try:
-            encabezado, datos_imagen = foto_base64.split(',', 1)
-            archivo_binario = base64.b64decode(datos_imagen)
-            
-            dni_socio = datos.get('dni', 'sin_dni')
-            nombre_archivo = f"socios/{dni_socio}_{uuid.uuid4().hex}.jpg"
-            
-            bucket_name = "fotos-carnet"
-            supabase_client.storage.from_(bucket_name).upload(
-                path=nombre_archivo,
-                file=archivo_binario,
-                file_options={"content-type": "image/jpeg"}
-            )
-            
-            url_final_foto = supabase_client.storage.from_(bucket_name).get_public_url(nombre_archivo)
-            
-        except Exception as img_err:
-            print(f"\n⚠️ Error procesando la imagen de la webcam: {str(img_err)}")
-
-    elif foto_base64:
-        url_final_foto = foto_base64
-
-    try:
-        nuevo_socio = Socio(
-            numero_socio=generar_numero_socio(datos.get('club', 'codeba')),
-            nombre_apellido=datos.get('nombre'),
-            dni=datos.get('dni'),
-            fecha_nacimiento=fecha_nacimiento_valida,
-            fecha_vencimiento=(datetime.now() + timedelta(days=10)).date(),
-            foto_url=url_final_foto,
-            email=datos.get('email'),
-            telefono=datos.get('telefono'),
-            club=datos.get('club', 'codeba'),
-            rama=datos.get('rama'),
-            categoria=datos.get('categoria'),
-            tipo_socio=datos.get('tipo_socio', 'REGULAR'),
-            apto_medico=datos.get('apto_medico', False),
-            apto_comportamiento=datos.get('apto_comportamiento', False),
-            disciplina_id=disciplina_db.id if disciplina_db else None,
-            disciplina=disciplina_db.nombre if disciplina_db else normalizar_disciplina_texto(datos.get('disciplina')),
-            estado_dinamico=EstadoSocio.HABILITADO,
-            estado=datos.get('estado', 'HABILITADO')
+    if foto_entrada.startswith('data:image'):
+        _, datos_imagen = foto_entrada.split(',', 1)
+        archivo_binario = base64.b64decode(datos_imagen)
+        return subir_archivo_club(
+            club_id=club_id,
+            carpeta="socios",
+            file_bytes=archivo_binario,
+            extension="jpg",
+            content_type="image/jpeg"
         )
-        
-        db.session.add(nuevo_socio)
-        db.session.flush() 
 
-        if disciplina_db:
-            hoy = datetime.now()
-            cuota_inicial = Cuota(
-                socio_id=nuevo_socio.id,
-                tipo_cuota=TipoCuota.MENSUAL_SOCIO,
-                monto=disciplina_db.monto, 
-                estado=EstadoCuota.ADEUDADO,
-                fecha_vencimiento=(hoy + timedelta(days=10)).date(), 
-                mes=hoy.strftime("%B %Y") 
-            )
-            db.session.add(cuota_inicial)
-            
-        db.session.commit() 
+    return foto_entrada.strip()
 
-        return jsonify({"mensaje": "Socio inscrito con éxito", "socio": nuevo_socio.to_dict()}), 201
+
+def _serializar_socio(socio: Socio) -> dict:
+    data = socio.to_dict()
+    if socio.foto_url and not socio.foto_url.startswith(('http://', 'https://')):
+        data["foto_url_firmada"] = obtener_url_firmada(socio.foto_url)
+    else:
+        data["foto_url_firmada"] = socio.foto_url
+    return data
+
+
+@socios_bp.route('', methods=['GET'])
+@token_required
+def obtener_todos_los_socios():
+    """Lista los socios activos del club autenticado tras expirar cuotas vencidas."""
+    try:
+        club_id = g.current_user['club_id']
+        expirar_socios_vencidos(club_id)
+
+        incluir_inactivos = request.args.get('incluir_inactivos', 'false').lower() == 'true'
+        query = Socio.query.filter_by(club_id=club_id)
+        if not incluir_inactivos:
+            query = query.filter(Socio.activo.is_(True))
+
+        lista_socios = query.order_by(Socio.id.desc()).all()
+        return jsonify([_serializar_socio(socio) for socio in lista_socios]), 200
 
     except Exception as e:
         db.session.rollback()
-        import traceback
-        print("\n❌ ─── ERROR REAL EN POST /SOCIOS/ ───")
-        traceback.print_exc()
-        print("────────────────────────────────────────\n")
-
-        # 🛡️ Detectamos específicamente el caso de DNI duplicado para dar un mensaje claro
-        if 'socios_dni_key' in str(e) or 'duplicate key' in str(e).lower():
-            return jsonify({"error": f"Ya existe un socio registrado con el DNI {datos.get('dni')}. Verificá antes de cargarlo de nuevo."}), 409
-
-        return jsonify({"error": f"Error al procesar la inscripción: {str(e)}"}), 500
+        print(f"❌ Error en GET /socios: {e}")
+        return jsonify({"error": "Error interno al obtener el listado de socios"}), 500
 
 
-@socios_bp.route('/verificar/<dni>', methods=['GET'])
-def verificar_socio(dni):
+@socios_bp.route('', methods=['POST'])
+@token_required
+def registrar_socio():
+    """Registra un nuevo socio en el club autenticado, sube su foto y genera cuota inicial."""
     try:
-        # 🌟 NUEVO: mismo chequeo automático antes de decidir si el socio puede entrar
-        expirar_socios_vencidos()
+        club_id = g.current_user['club_id']
+        club = Club.query.get(club_id)
+        if not club or not club.activo:
+            return jsonify({"error": "Institución no encontrada o inactiva"}), 403
 
-        socio = Socio.query.filter_by(dni=dni).first()
+        datos = request.get_json(silent=True) or {}
+        if not datos:
+            return jsonify({"error": "No se recibieron datos"}), 400
+
+        nombre_raw = str(datos.get('nombre') or datos.get('nombre_apellido') or '').strip()
+        apellido_raw = str(datos.get('apellido') or '').strip()
+        dni_raw = str(datos.get('dni') or '').strip()
+
+        if not nombre_raw or not dni_raw:
+            return jsonify({"error": "Los campos 'nombre' y 'dni' son obligatorios"}), 400
+
+        duplicado = Socio.query.filter_by(club_id=club_id, dni=dni_raw).first()
+        if duplicado:
+            return jsonify({
+                "error": f"Ya existe un socio registrado con el DNI {dni_raw} en este club"
+            }), 409
+
+        fecha_nacimiento_valida = None
+        fecha_nacimiento_str = datos.get('fecha_nacimiento')
+        if fecha_nacimiento_str:
+            fecha_nacimiento_valida = datetime.strptime(fecha_nacimiento_str, '%Y-%m-%d').date()
+
+        id_disciplina = datos.get('disciplina_id')
+        disciplina_db = None
+        if id_disciplina:
+            disciplina_db = Disciplina.query.filter_by(id=int(id_disciplina), club_id=club_id).first()
+            if not disciplina_db:
+                return jsonify({"error": "La disciplina seleccionada no pertenece a este club"}), 400
+
+        foto_raw = datos.get('foto') or datos.get('foto_url')
+        try:
+            ruta_foto = _procesar_foto_socio(club_id, foto_raw)
+        except Exception as img_err:
+            print(f"⚠️ Error procesando imagen de socio: {img_err}")
+            return jsonify({"error": "No se pudo procesar o subir la imagen del socio"}), 400
+
+        ahora_utc = datetime.now(timezone.utc)
+        vencimiento_inicial = (ahora_utc + timedelta(days=club.dias_aviso_vencimiento or 10)).date()
+
+        nombre_final = nombre_raw
+        apellido_final = apellido_raw
+        if not apellido_final and ' ' in nombre_raw and not datos.get('nombre'):
+            partes = nombre_raw.split(' ', 1)
+            nombre_final, apellido_final = partes[0], partes[1]
+
+        nuevo_socio = Socio(
+            club_id=club_id,
+            numero_socio=generar_numero_socio(club),
+            nombre=nombre_final,
+            apellido=apellido_final,
+            dni=dni_raw,
+            fecha_nacimiento=fecha_nacimiento_valida,
+            fecha_vencimiento=vencimiento_inicial,
+            foto_url=ruta_foto,
+            email=str(datos.get('email') or '').strip() or None,
+            telefono=str(datos.get('telefono') or '').strip() or None,
+            rama=datos.get('rama') or (disciplina_db.rama if disciplina_db else None),
+            categoria=datos.get('categoria') or (disciplina_db.categoria if disciplina_db else None),
+            plan_gimnasio=datos.get('plan_gimnasio') or (disciplina_db.plan if disciplina_db else None),
+            tipo_socio=str(datos.get('tipo_socio') or 'REGULAR').upper(),
+            apto_medico=bool(datos.get('apto_medico', False)),
+            apto_comportamiento=bool(datos.get('apto_comportamiento', True)),
+            disciplina_id=disciplina_db.id if disciplina_db else None,
+            disciplina=(
+                disciplina_db.nombre
+                if disciplina_db
+                else normalizar_disciplina_texto(datos.get('disciplina'))
+            ),
+            estado_dinamico=EstadoSocio.HABILITADO,
+            estado=str(datos.get('estado') or 'HABILITADO').upper(),
+            activo=True,
+            created_at=ahora_utc
+        )
+
+        db.session.add(nuevo_socio)
+        db.session.flush()
+
+        if disciplina_db:
+            cuota_inicial = Cuota(
+                club_id=club_id,
+                socio_id=nuevo_socio.id,
+                tipo_cuota=TipoCuota.MENSUAL_SOCIO,
+                monto=disciplina_db.monto,
+                estado=EstadoCuota.ADEUDADO,
+                fecha_vencimiento=vencimiento_inicial,
+                mes=ahora_utc.strftime("%B %Y")
+            )
+            db.session.add(cuota_inicial)
+
+        db.session.commit()
+
+        return jsonify({
+            "mensaje": "Socio inscrito con éxito",
+            "socio": _serializar_socio(nuevo_socio)
+        }), 201
+
+    except ValueError:
+        db.session.rollback()
+        return jsonify({"error": "El formato de fecha debe ser YYYY-MM-DD"}), 400
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify({"error": "Ya existe un socio registrado con ese DNI o número en este club"}), 409
+    except Exception as e:
+        db.session.rollback()
+        print(f"❌ Error en POST /socios: {e}")
+        return jsonify({"error": "Error interno al procesar la inscripción"}), 500
+
+
+@socios_bp.route('/verificar/<valor>', methods=['GET'])
+@token_required
+def verificar_socio(valor):
+    """Verifica el acceso de un socio del club autenticado por DNI, QR o número de socio."""
+    try:
+        club_id = g.current_user['club_id']
+        expirar_socios_vencidos(club_id)
+
+        valor_limpio = str(valor).strip()
+        socio = Socio.query.filter(
+            Socio.club_id == club_id,
+            Socio.activo.is_(True),
+            or_(
+                Socio.dni == valor_limpio,
+                Socio.codigo_qr == valor_limpio,
+                Socio.numero_socio == valor_limpio.upper()
+            )
+        ).first()
+
         if not socio:
-            return jsonify({"habilitado": False, "mensaje": "Socio no registrado en el sistema."}), 404
-        
-        # 🛡️ Blindaje seguro para el estado del socio
-        estado_str = ""
-        if getattr(socio, 'estado', None):
-            estado_str = str(socio.estado)
-        elif getattr(socio, 'estado_dinamico', None):
-            if hasattr(socio.estado_dinamico, 'name'):
-                estado_str = str(socio.estado_dinamico.name)
-            else:
-                estado_str = str(socio.estado_dinamico)
-                
-        estado_normalizado = estado_str.upper().strip()
+            return jsonify({"habilitado": False, "mensaje": "Socio no registrado en este club."}), 404
 
-        cuota_al_dia = estado_normalizado in ['HABILITADO', 'AL DIA', 'AL DÍA', 'SUSPENDIDO']
-        tiene_apto_medico = bool(getattr(socio, 'apto_medico', False))
-        tiene_apto_comportamiento = bool(getattr(socio, 'apto_comportamiento', False))
+        if socio.codigo_qr == valor_limpio:
+            metodo = 'qr'
+        elif socio.numero_socio == valor_limpio.upper():
+            metodo = 'numero_socio'
+        else:
+            metodo = 'dni'
 
+        socio.actualizar_estado()
+
+        estado_normalizado = (
+            socio.estado_dinamico.value
+            if hasattr(socio.estado_dinamico, 'value')
+            else str(socio.estado or '')
+        ).upper().strip()
+
+        cuota_al_dia = estado_normalizado in {'HABILITADO', 'AL DIA', 'AL DÍA', 'SUSPENDIDO'}
+        tiene_apto_medico = bool(socio.apto_medico)
+        tiene_apto_comportamiento = bool(socio.apto_comportamiento)
         todo_en_regla = cuota_al_dia and tiene_apto_medico and tiene_apto_comportamiento
 
-        resultado_ingreso = 'permitido' if todo_en_regla else 'denegado'
         motivos = []
-        
         if not todo_en_regla:
             if not cuota_al_dia:
                 motivos.append("Posee deuda en su cuota")
@@ -204,196 +280,141 @@ def verificar_socio(dni):
                 motivos.append("Falta presentar Apto Médico")
             if not tiene_apto_comportamiento:
                 motivos.append("Falta firmar Apto de Comportamiento")
-            
-            nombre_mostrar = getattr(socio, 'nombre_apellido', None) or getattr(socio, 'nombre', None) or "Socio"
-            mensaje_error = f"Ingreso Denegado a {nombre_mostrar}. Motivo: {', '.join(motivos)}."
+            mensaje_respuesta = f"Ingreso Denegado a {socio.nombre_apellido}. Motivo: {', '.join(motivos)}."
         else:
-            mensaje_error = None
+            mensaje_respuesta = f"¡Acceso Permitido! Bienvenido, {socio.nombre_apellido}."
 
-        try:
-            nombre_disc = "Sin Disciplina"
-            if getattr(socio, 'disciplina', None):
-                if hasattr(socio.disciplina, 'name'):
-                    nombre_disc = str(socio.disciplina.name)
-                elif hasattr(socio.disciplina, 'nombre'):
-                    nombre_disc = str(socio.disciplina.nombre)
-                else:
-                    nombre_disc = str(socio.disciplina)
+        nuevo_ingreso = Ingreso(
+            club_id=club_id,
+            socio_id=socio.id,
+            disciplina=socio.disciplina or "Sin Disciplina",
+            metodo_acceso=metodo,
+            resultado='permitido' if todo_en_regla else 'denegado',
+            motivo=", ".join(motivos) if motivos else None,
+            fecha_hora=datetime.now(timezone.utc)
+        )
+        db.session.add(nuevo_ingreso)
+        db.session.commit()
 
-            nuevo_ingreso = Ingreso(
-                socio_id=socio.id,
-                disciplina=nombre_disc,
-                metodo_acceso='dni',
-                resultado=resultado_ingreso,
-                motivo=mensaje_error,
-                fecha_hora=datetime.now()
-            )
-            db.session.add(nuevo_ingreso)
-            db.session.commit()
-        except Exception as db_err:
-            db.session.rollback()
-            print(f"⚠️ Alerta: No se pudo asentar el log de ingreso en la DB: {str(db_err)}")
-
-        # Verificamos si el modelo Socio tiene el método to_dict(), de lo contrario devolvemos un diccionario básico
-        datos_socio_dict = socio.to_dict() if hasattr(socio, 'to_dict') else {"id": socio.id, "dni": dni}
-
-        if not todo_en_regla:
-            return jsonify({
-                "habilitado": False, 
-                "mensaje": mensaje_error,
-                "socio": datos_socio_dict
-            }), 200
-
-        nombre_bienvenida = getattr(socio, 'nombre_apellido', None) or getattr(socio, 'nombre', None) or "Socio"
         return jsonify({
-            "habilitado": True, 
-            "mensaje": f"¡Acceso Permitido! Bienvenido, {nombre_bienvenida}.",
-            "socio": datos_socio_dict
+            "habilitado": todo_en_regla,
+            "mensaje": mensaje_respuesta,
+            "socio": _serializar_socio(socio)
         }), 200
 
     except Exception as e:
-        import traceback
-        print("\n❌ ─── ERROR EN VERIFICAR SOCIO ───")
-        traceback.print_exc()
-        return jsonify({"error": f"Error interno al verificar: {str(e)}"}), 500
+        db.session.rollback()
+        print(f"❌ Error en GET /socios/verificar/{valor}: {e}")
+        return jsonify({"error": "Error interno al verificar el socio"}), 500
 
 
-# 🌟 Ruta para modificar datos completos, estado y aptos de un Socio Individual
-@socios_bp.route('/<int:socio_id>', methods=['PUT', 'OPTIONS'])
-@socios_bp.route('/<int:socio_id>/', methods=['PUT', 'OPTIONS'])
+@socios_bp.route('/<int:socio_id>', methods=['PUT'])
+@token_required
 def modificar_socio(socio_id):
-    if request.method == 'OPTIONS':
-        return '', 200
-
+    """Actualiza datos personales, aptos, estado y foto de un socio del club autenticado."""
     try:
-        socio = Socio.query.get(socio_id)
+        club_id = g.current_user['club_id']
+        socio = Socio.query.filter_by(id=socio_id, club_id=club_id).first()
         if not socio:
-            return jsonify({"error": "Socio no encontrado"}), 404
+            return jsonify({"error": "Socio no encontrado en esta institución"}), 404
 
-        datos = request.json
+        datos = request.get_json(silent=True) or {}
         if not datos:
             return jsonify({"error": "No se proporcionaron datos para actualizar"}), 400
 
-        # Actualización de campos personales e identificatorios
-        if 'nombre' in datos: socio.nombre = datos['nombre']
-        if 'apellido' in datos: socio.apellido = datos['apellido']
-        if 'dni' in datos: socio.dni = datos['dni']
-        if 'email' in datos: socio.email = datos['email']
-        if 'telefono' in datos: socio.telefono = datos['telefono']
-        if 'categoria' in datos: socio.categoria = datos['categoria']
-        if 'medio_pago' in datos: socio.medio_pago = datos['medio_pago']
-
-        # 🌟 club, disciplina y rama
-        if 'club' in datos:
-            socio.club = datos['club']
+        if 'nombre' in datos and datos['nombre'] is not None:
+            socio.nombre = str(datos['nombre']).strip()
+        if 'apellido' in datos and datos['apellido'] is not None:
+            socio.apellido = str(datos['apellido']).strip()
+        if 'dni' in datos and datos['dni'] is not None:
+            socio.dni = str(datos['dni']).strip()
+        if 'email' in datos:
+            socio.email = str(datos['email']).strip() or None if datos['email'] else None
+        if 'telefono' in datos:
+            socio.telefono = str(datos['telefono']).strip() or None if datos['telefono'] else None
+        if 'categoria' in datos:
+            socio.categoria = datos['categoria']
+        if 'plan_gimnasio' in datos:
+            socio.plan_gimnasio = datos['plan_gimnasio']
+        if 'rama' in datos:
+            socio.rama = datos['rama']
 
         if 'disciplina_id' in datos and datos['disciplina_id']:
-            disciplina_db = Disciplina.query.get(datos['disciplina_id'])
-            if disciplina_db:
-                socio.disciplina_id = disciplina_db.id
-                socio.disciplina = disciplina_db.nombre
-                # La rama viene del catálogo si esa disciplina la define (ej: Vóley)
-                if disciplina_db.rama:
-                    socio.rama = disciplina_db.rama
+            disciplina_db = Disciplina.query.filter_by(id=int(datos['disciplina_id']), club_id=club_id).first()
+            if not disciplina_db:
+                return jsonify({"error": "La disciplina seleccionada no pertenece a este club"}), 400
+            socio.disciplina_id = disciplina_db.id
+            socio.disciplina = disciplina_db.nombre
+            if disciplina_db.rama:
+                socio.rama = disciplina_db.rama
 
-        if 'rama' in datos and datos['rama']:
-            socio.rama = datos['rama']
-        
-        # Procesamiento de foto si viene modificada desde el modal o carga masiva
         if 'foto' in datos or 'foto_url' in datos:
             nueva_foto = datos.get('foto') or datos.get('foto_url')
-            if nueva_foto and nueva_foto.startswith('data:image'):
-                try:
-                    _, datos_imagen = nueva_foto.split(',', 1)
-                    archivo_binario = base64.b64decode(datos_imagen)
-                    nombre_archivo = f"socios/{socio.dni}_{uuid.uuid4().hex}.jpg"
-                    bucket_name = "fotos-carnet"
-                    supabase_client.storage.from_(bucket_name).upload(
-                        path=nombre_archivo,
-                        file=archivo_binario,
-                        file_options={"content-type": "image/jpeg"}
-                    )
-                    url_foto = supabase_client.storage.from_(bucket_name).get_public_url(nombre_archivo)
-                    socio.foto = url_foto
-                    socio.foto_url = url_foto
-                except Exception as img_err:
-                    print(f"⚠️ Error actualizando foto en Supabase: {str(img_err)}")
-            elif nueva_foto:
-                socio.foto = nueva_foto
-                socio.foto_url = nueva_foto
-
-        # Reconstruir nombre_apellido si cambian nombre o apellido
-        if 'nombre' in datos or 'apellido' in datos:
-            socio.nombre_apellido = f"{socio.nombre or ''} {socio.apellido or ''}".strip()
+            socio.foto_url = _procesar_foto_socio(club_id, nueva_foto)
 
         if 'apto_medico' in datos:
-            socio.apto_medico = datos.get('apto_medico')
-            
-        if 'apto_comportamiento' in datos:
-            socio.apto_comportamiento = datos.get('apto_comportamiento')
+            socio.apto_medico = bool(datos['apto_medico'])
 
-        if 'estado' in datos:
-            nuevo_estado_str = datos.get('estado')
+        if 'apto_comportamiento' in datos:
+            socio.apto_comportamiento = bool(datos['apto_comportamiento'])
+
+        if 'activo' in datos:
+            socio.activo = bool(datos['activo'])
+
+        if 'estado' in datos and datos['estado']:
+            nuevo_estado_str = str(datos['estado']).upper().strip()
             socio.estado = nuevo_estado_str
-            try:
-                if hasattr(EstadoSocio, nuevo_estado_str):
-                    socio.estado_dinamico = EstadoSocio[nuevo_estado_str]
-                else:
-                    socio.estado_dinamico = nuevo_estado_str
-            except Exception:
-                socio.estado_dinamico = nuevo_estado_str
+            if nuevo_estado_str in EstadoSocio.__members__:
+                socio.estado_dinamico = EstadoSocio[nuevo_estado_str]
 
         db.session.commit()
         return jsonify({
-            "mensaje": "Socio actualizado correctamente", 
-            "socio": socio.to_dict()
+            "mensaje": "Socio actualizado correctamente",
+            "socio": _serializar_socio(socio)
         }), 200
-        
+
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify({"error": "Ya existe otro socio en el club con ese DNI"}), 409
     except Exception as e:
         db.session.rollback()
-        import traceback
-        print("\n❌ ─── ERROR REAL EN PUT /SOCIOS/<ID> ───")
-        traceback.print_exc()
-        print("────────────────────────────────────────\n")
-        return jsonify({"error": f"Error al actualizar el socio: {str(e)}"}), 500
+        print(f"❌ Error en PUT /socios/{socio_id}: {e}")
+        return jsonify({"error": "Error interno al actualizar el socio"}), 500
 
 
-# 🗑️ NUEVA Ruta para eliminar un socio definitivamente (con confirmación desde el frontend)
-@socios_bp.route('/<int:socio_id>', methods=['DELETE', 'OPTIONS'])
-@socios_bp.route('/<int:socio_id>/', methods=['DELETE', 'OPTIONS'])
+@socios_bp.route('/<int:socio_id>', methods=['DELETE'])
+@token_required
+@roles_allowed(['ADMIN'])
 def eliminar_socio(socio_id):
-    if request.method == 'OPTIONS':
-        return '', 200
-
+    """Desactiva (baja lógica) a un socio del club sin eliminar su historial."""
     try:
-        socio = Socio.query.get(socio_id)
+        club_id = g.current_user['club_id']
+        socio = Socio.query.filter_by(id=socio_id, club_id=club_id).first()
         if not socio:
-            return jsonify({"error": "Socio no encontrado"}), 404
+            return jsonify({"error": "Socio no encontrado en esta institución"}), 404
 
-        # Borramos también sus cuotas e ingresos asociados para no dejar registros huérfanos
-        Cuota.query.filter_by(socio_id=socio_id).delete()
-        Ingreso.query.filter_by(socio_id=socio_id).delete()
-
-        db.session.delete(socio)
+        socio.activo = False
         db.session.commit()
-
-        return jsonify({"mensaje": "Socio eliminado correctamente"}), 200
+        return jsonify({"mensaje": "Socio desactivado correctamente"}), 200
 
     except Exception as e:
         db.session.rollback()
-        import traceback
-        print("\n❌ ─── ERROR REAL EN DELETE /SOCIOS/<ID> ───")
-        traceback.print_exc()
-        print("────────────────────────────────────────\n")
-        return jsonify({"error": f"Error al eliminar el socio: {str(e)}"}), 500
+        print(f"❌ Error en DELETE /socios/{socio_id}: {e}")
+        return jsonify({"error": "Error interno al desactivar el socio"}), 500
 
 
 @socios_bp.route('/buscar/<dni>', methods=['GET'])
+@token_required
 def verificar_por_dni(dni):
+    """Busca un socio por DNI dentro del club autenticado."""
     try:
-        socio = Socio.query.filter_by(dni=dni).first()
+        club_id = g.current_user['club_id']
+        socio = Socio.query.filter_by(club_id=club_id, dni=str(dni).strip()).first()
         if not socio:
-            return jsonify({"error": "Socio no encontrado"}), 404
-        return jsonify(socio.to_dict()), 200
+            return jsonify({"error": "Socio no encontrado en este club"}), 404
+        return jsonify(_serializar_socio(socio)), 200
+
     except Exception as e:
-        return jsonify({"error": str(e)}), 500
+        db.session.rollback()
+        print(f"❌ Error en GET /socios/buscar/{dni}: {e}")
+        return jsonify({"error": "Error interno al buscar el socio"}), 500

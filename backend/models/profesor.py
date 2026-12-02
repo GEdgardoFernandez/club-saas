@@ -1,26 +1,33 @@
+# models/profesor.py
 from config.database import db
+
 
 class Profesor(db.Model):
     __tablename__ = 'profesores'
-    
+    __table_args__ = (
+        db.UniqueConstraint('club_id', 'dni', name='uq_profesor_club_dni'),
+        db.UniqueConstraint('club_id', 'numero_personal', name='uq_profesor_club_legajo'),
+    )
+
     id = db.Column(db.Integer, primary_key=True)
+    club_id = db.Column(db.Integer, db.ForeignKey('clubes.id'), nullable=False, index=True)
     nombre_apellido = db.Column(db.String(150), nullable=False)
-    numero_personal = db.Column(db.String(50), unique=True, nullable=False)
-    dni = db.Column(db.String(20), unique=True, nullable=False)
-    
-    # Asegúrate de que 'disciplinas.id' coincida exactamente con el nombre de la tabla de disciplinas
+    numero_personal = db.Column(db.String(50), nullable=False)
+    dni = db.Column(db.String(20), nullable=False)
     disciplina_id = db.Column(db.Integer, db.ForeignKey('disciplinas.id'), nullable=True)
-    
-    # Relación: usa back_populates si quieres mayor control, o mantén backref si es sencillo.
-    # IMPORTANTE: Asegúrate de que el modelo AsistenciaProfesor esté importado en el __init__.py 
-    # de tu carpeta models o que el archivo exista para evitar errores de referencia circular.
-    asistencias = db.relationship('AsistenciaProfesor', backref='profesor', lazy=True, cascade="all, delete-orphan")
+    valor_hora = db.Column(db.Numeric(10, 2), default=0.00, nullable=False)
+    activo = db.Column(db.Boolean, default=True, nullable=False)
+
+    asistencias = db.relationship('AsistenciaProfesor', backref='profesor', lazy=True)
 
     def to_dict(self):
         return {
             "id": self.id,
+            "club_id": self.club_id,
             "nombre_apellido": self.nombre_apellido,
             "numero_personal": self.numero_personal,
-            "dni": self.dni, # Agregado para consistencia
-            "disciplina_id": self.disciplina_id
+            "dni": self.dni,
+            "disciplina_id": self.disciplina_id,
+            "valor_hora": float(self.valor_hora) if self.valor_hora else 0.0,
+            "activo": self.activo
         }

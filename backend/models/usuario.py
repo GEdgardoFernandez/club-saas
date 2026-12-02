@@ -1,37 +1,25 @@
-# ──────────────────────────────────────────────
-# Modelo de la tabla usuarios
-# sistema — administradores y recepcionistas
-# ──────────────────────────────────────────────
-
+from datetime import datetime, timezone
 from config.database import db
-from datetime import datetime
+
 
 class Usuario(db.Model):
-
-    # Nombre de la tabla en la base de datos
     __tablename__ = 'usuarios'
 
-    # ── Campos de la tabla ──────────────────────
-    id = db.Column(db.Integer, primary_key=True)          # ID único, se genera solo
-    nombre = db.Column(db.String(100), nullable=False)    # Nombre completo
-    email = db.Column(db.String(120), unique=True, nullable=False)  # Mail para login
-    password = db.Column(db.String(255), nullable=False)  # Contraseña encriptada
-    
-    # ── Rol del usuario ─────────────────────────
-    # 'admin'        → acceso total al sistema
-    # 'recepcionista' → solo puede ver ingresos
-    rol = db.Column(db.String(20), default='recepcionista')
-    
-    activo = db.Column(db.Boolean, default=True)          # Si el usuario está habilitado
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)  # Se guarda automático
+    id = db.Column(db.Integer, primary_key=True)
+    club_id = db.Column(db.Integer, db.ForeignKey('clubes.id'), nullable=True, index=True)  # NULL solo para SUPERADMIN
+    nombre = db.Column(db.String(100), nullable=False)
+    email = db.Column(db.String(120), unique=True, nullable=False, index=True)
+    password = db.Column(db.String(255), nullable=False)
+    rol = db.Column(db.String(20), default='RECEPCIONISTA', nullable=False)  # SUPERADMIN, ADMIN, RECEPCIONISTA
+    activo = db.Column(db.Boolean, default=True, nullable=False)
+    created_at = db.Column(db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
-    # ── Método para convertir el objeto a diccionario ──
-    # no poner el paswoerd en el todic 
     def to_dict(self):
         return {
             'id': self.id,
+            'club_id': self.club_id,
             'nombre': self.nombre,
             'email': self.email,
-            'rol': self.rol,
+            'rol': self.rol.upper(),
             'activo': self.activo
         }
