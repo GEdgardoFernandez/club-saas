@@ -1,4 +1,4 @@
-# Documentación Integral del Proyecto: Sistema de Gestión Deportiva (sistemaCODEBA)
+# Documentación Integral del Proyecto: Sistema de Gestión Deportiva (sistema SAAS)
 
 Este documento centraliza la planificación, arquitectura, diseño de base de datos y guías de desarrollo para el sistema integral de gestión de socios, control de acceso y turneros.
 
