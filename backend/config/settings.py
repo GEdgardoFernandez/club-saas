@@ -7,8 +7,14 @@ import os
 from pathlib import Path
 from dotenv import load_dotenv
 
-BASE_DIR = Path(__file__).resolve().parent.parent
-load_dotenv(dotenv_path=BASE_DIR / '.env')
+CONFIG_DIR = Path(__file__).resolve().parent
+BASE_DIR = CONFIG_DIR.parent
+
+# Carga config/.env si existe; si no, intenta backend/.env
+env_file = CONFIG_DIR / '.env'
+if not env_file.exists():
+    env_file = BASE_DIR / '.env'
+load_dotenv(dotenv_path=env_file)
 
 
 class Settings:
@@ -30,16 +36,22 @@ class Settings:
     DATABASE_URL = os.getenv('DATABASE_URL')
 
     # ── CORS (Dominios del Frontend autorizados) ──
-    # En .env separar por comas, ej: "https://app.tuclub.com,http://localhost:8000"
+    # En .env separar por comas, ej: "https://app.tuclub.com,http://localhost:5173"
     CORS_ORIGINS = [
         origin.strip()
-        for origin in os.getenv('CORS_ORIGINS', 'http://localhost:3000,http://localhost:8000').split(',')
+        for origin in os.getenv(
+            'CORS_ORIGINS',
+            'http://localhost:5173,http://localhost:3000,http://localhost:8000'
+        ).split(',')
         if origin.strip()
     ]
 
-    # ── Zona Horaria y Correo Base del SaaS ──
+    # ── Zona Horaria, Correo y Cuenta Inicial de Empresa ──
     APP_TIMEZONE = os.getenv('APP_TIMEZONE', 'America/Argentina/San_Juan')
     DEFAULT_MAIL_SENDER = os.getenv('DEFAULT_MAIL_SENDER', 'notificaciones@tuclubsaas.com')
+    EMPRESA_ADMIN_EMAIL = os.getenv('EMPRESA_ADMIN_EMAIL', '').strip().lower()
+    EMPRESA_ADMIN_PASSWORD = os.getenv('EMPRESA_ADMIN_PASSWORD', '')
+    EMPRESA_ADMIN_NOMBRE = os.getenv('EMPRESA_ADMIN_NOMBRE', 'Administración Empresa').strip()
 
     @classmethod
     def validate(cls):
@@ -57,7 +69,6 @@ class Settings:
                     "❌ En producción ENCRYPTION_KEY es obligatorio para proteger credenciales de los clubes."
                 )
         else:
-            # Valores de respaldo solo para desarrollo local
             if not cls.SECRET_KEY:
                 cls.SECRET_KEY = 'dev-secret-key-no-usar-en-produccion'
             if not cls.JWT_SECRET:

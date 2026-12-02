@@ -11,7 +11,6 @@ import mercadopago
 from config.database import db
 from config.settings import Settings
 from models.club import Club
-from models.pago_entrada import PagoEntrada
 from middlewares.auth_middleware import token_required
 
 pagos_bp = Blueprint('pagos_bp', __name__)

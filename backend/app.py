@@ -3,9 +3,10 @@
 # Punto de entrada principal de club-saas (Multi-Tenant)
 # ──────────────────────────────────────────────
 
+import os
 from flask import Flask, jsonify, request
 from flask_cors import CORS
-from werkzeug.security import check_password_hash
+from werkzeug.security import check_password_hash, generate_password_hash
 from config.database import db, init_db
 from config.settings import Settings
 from middlewares.auth_middleware import generar_token
@@ -21,22 +22,43 @@ from models.ingreso import Ingreso
 from models.profesor import Profesor
 from models.asistencia_profesor import AsistenciaProfesor
 from models.registro_horas import RegistroHoras, LiquidacionMensual
-from models.pago_entrada import PagoEntrada
+
+
+def seed_empresa_admin():
+    email = str(os.getenv("EMPRESA_ADMIN_EMAIL", "")).strip().lower()
+    password = str(os.getenv("EMPRESA_ADMIN_PASSWORD", ""))
+    nombre = str(os.getenv("EMPRESA_ADMIN_NOMBRE", "Administración Empresa")).strip()
+
+    if not email or not password:
+        return
+
+    existente = Usuario.query.filter_by(email=email).first()
+    if not existente:
+        admin_empresa = Usuario(
+            nombre=nombre or "Administración Empresa",
+            email=email,
+            password=generate_password_hash(password),
+            rol="superadmin",
+            club_id=None,
+            activo=True,
+        )
+        db.session.add(admin_empresa)
+        db.session.commit()
 
 
 def create_app():
     app = Flask(__name__)
 
     # ── Configuración Base ──
-    app.config['SECRET_KEY'] = Settings.SECRET_KEY
+    app.config["SECRET_KEY"] = Settings.SECRET_KEY
     app.url_map.strict_slashes = False
 
     # ── CORS Restringido a los dominios del Frontend ──
     CORS(
         app,
         resources={r"/*": {"origins": Settings.CORS_ORIGINS}},
-        methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-        allow_headers=["Content-Type", "Authorization"]
+        methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Content-Type", "Authorization"],
     )
 
     # ── Inicialización de Base de Datos, Migraciones y Scheduler ──
@@ -47,6 +69,7 @@ def create_app():
         # En desarrollo crea tablas si no existen; en producción usar `flask db upgrade`
         if not Settings.IS_PRODUCTION:
             db.create_all()
+            seed_empresa_admin()
 
     # ── Registro de Blueprints (sin prefijos duplicados) ──
     from routes.socios import socios_bp
@@ -70,20 +93,20 @@ def create_app():
     app.register_blueprint(ingreso_bp)
 
     # ── Healthcheck del servidor ──
-    @app.route('/test', methods=['GET'])
+    @app.route("/test", methods=["GET"])
     def test():
         return jsonify({
             "status": "ok",
             "environment": Settings.ENVIRONMENT,
-            "mensaje": "API club-saas funcionando correctamente"
+            "mensaje": "API club-saas funcionando correctamente",
         }), 200
 
     # ── Autenticación Multi-Tenant ──
-    @app.route('/login', methods=['POST'])
+    @app.route("/login", methods=["POST"])
     def login():
         datos = request.get_json(silent=True) or {}
-        email = str(datos.get('email', '')).strip().lower()
-        password = str(datos.get('password', ''))
+        email = str(datos.get("email", "")).strip().lower()
+        password = str(datos.get("password", ""))
 
         if not email or not password:
             return jsonify({"error": "Ingresá email y contraseña"}), 400
@@ -93,37 +116,43 @@ def create_app():
             return jsonify({"error": "Credenciales inválidas"}), 401
 
         if not usuario.activo:
-            return jsonify({"error": "Tu usuario está desactivado. Contactá al administrador"}), 403
+            return jsonify({
+                "error": "Tu usuario está desactivado. Contactá al administrador"
+            }), 403
 
         password_valida = False
-        if usuario.password and usuario.password.startswith(('pbkdf2:', 'scrypt:')):
+        if usuario.password and usuario.password.startswith(("pbkdf2:", "scrypt:")):
             password_valida = check_password_hash(usuario.password, password)
         else:
-            password_valida = (usuario.password == password)
+            password_valida = usuario.password == password
 
         if not password_valida:
             return jsonify({"error": "Credenciales inválidas"}), 401
 
         club_data = None
-        if usuario.rol.upper() != 'SUPERADMIN':
+        plan_activo = "AVANZADO"
+
+        if usuario.rol.upper() != "SUPERADMIN":
             club = db.session.get(Club, usuario.club_id) if usuario.club_id else None
             if not club or not club.activo:
                 return jsonify({
                     "error": "La suscripción de esta institución se encuentra suspendida o inactiva"
                 }), 403
             club_data = club.to_dict()
+            plan_activo = club_data.get("plan") or getattr(club, "plan", None) or "AVANZADO"
 
         token = generar_token(
             user_id=usuario.id,
             username=usuario.nombre,
             role=usuario.rol,
-            club_id=usuario.club_id
+            club_id=usuario.club_id,
         )
 
         return jsonify({
             "token": token,
             "usuario": usuario.to_dict(),
-            "club": club_data
+            "club": club_data,
+            "plan": plan_activo,
         }), 200
 
     return app
@@ -131,5 +160,5 @@ def create_app():
 
 app = create_app()
 
-if __name__ == '__main__':
-    app.run(host='0.0.0.0', port=5000, debug=Settings.DEBUG)
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=5000, debug=Settings.DEBUG)

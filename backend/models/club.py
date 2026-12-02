@@ -77,5 +77,6 @@ class Club(db.Model):
             "mp_configurado": bool(self.mp_access_token_enc),
             "mp_public_key": self.mp_public_key,
             "activo": self.activo,
-            "plan_saas": self.plan_saas
+            "plan_saas": self.plan_saas,
+            "plan": self.plan_saas,
         }
