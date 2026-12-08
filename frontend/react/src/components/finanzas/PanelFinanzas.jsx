@@ -104,7 +104,10 @@ function generarOpcionesDeMes(cantidad = 12) {
 }
 
 function formatearMoneda(valor) {
-  return `$${Number(valor || 0).toLocaleString("es-AR")}`;
+  return `$${Number(valor || 0).toLocaleString("es-AR", {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  })}`;
 }
 
 export default function PanelFinanzas({
@@ -126,6 +129,7 @@ export default function PanelFinanzas({
 }) {
   const [categoriaAbierta, setCategoriaAbierta] = useState(null);
   const [entradasAbierto, setEntradasAbierto] = useState(false);
+  const [mostrarTodosDeudores, setMostrarTodosDeudores] = useState(false);
 
   const funciones = useMemo(() => resolverFuncionesPlan(club, plan), [club, plan]);
 
@@ -177,15 +181,41 @@ export default function PanelFinanzas({
 
   if (!datos) return null;
 
+  // Métricas de socios y deudas
   const totalSocios = Number(datos.total_socios ?? 0);
   const habilitados = Number(datos.habilitados ?? 0);
   const suspendidos = Number(datos.suspendidos ?? 0);
   const denegados = Number(datos.denegados ?? 0);
-  const totalCobradoMes = Number(datos.total_cobrado_mes ?? 0);
-  const disciplinas = Array.isArray(detalle?.disciplinas) ? detalle.disciplinas : [];
-  const totalEntradas = Number(
-    detalle?.total_entradas ?? detalle?.ingresos_entradas ?? 0
+
+  const deudores = Array.isArray(datos.deudores) ? datos.deudores : [];
+  const cantidadSociosConDeuda = Number(
+    datos.cantidad_socios_con_deuda ?? deudores.length
   );
+  const montoTotalAdeudado = Number(datos.monto_total_adeudado ?? 0);
+
+  // Ingresos del mes
+  const totalIngresosMes = Number(datos.total_cobrado_mes ?? 0);
+  const cantidadCuotasPagas = Number(datos.cantidad_cuotas_pagas ?? 0);
+  const desgloseIngresos = datos.ingresos_desglose || {};
+  const ingresosCuotasDisciplinas = Number(desgloseIngresos.cuotas_disciplinas ?? totalIngresosMes);
+  const ingresosGimnasio = Number(desgloseIngresos.membresias_gimnasio ?? 0);
+  const ingresosEntradas = Number(
+    desgloseIngresos.venta_entradas ?? detalle?.total_entradas ?? 0
+  );
+  const cantidadEntradas = Number(desgloseIngresos.cantidad_entradas ?? 0);
+
+  // Egresos y balance
+  const totalEgresosMes = Number(datos.total_egresos_mes ?? 0);
+  const egresosPendientesMes = Number(datos.egresos_pendientes_mes ?? 0);
+  const categoriasEgresos = Array.isArray(datos.egresos?.categorias)
+    ? datos.egresos.categorias
+    : [];
+  const balanceNetoMes = Number(
+    datos.balance_neto_mes ?? totalIngresosMes - totalEgresosMes
+  );
+
+  const disciplinas = Array.isArray(detalle?.disciplinas) ? detalle.disciplinas : [];
+  const deudoresVisibles = mostrarTodosDeudores ? deudores : deudores.slice(0, 8);
 
   return (
     <div className={styles.contenedor} style={estiloTema}>
@@ -197,7 +227,9 @@ export default function PanelFinanzas({
           ) : null}
           <div>
             <h2 className={styles.tituloPanel}>{nombreClub}</h2>
-            <span className={styles.subtituloPanel}>Resumen de socios y recaudación</span>
+            <span className={styles.subtituloPanel}>
+              Ingresos, deudas de socios, egresos y balance del período
+            </span>
           </div>
         </div>
 
@@ -264,34 +296,259 @@ export default function PanelFinanzas({
         </select>
       </div>
 
-      {/* Tarjetas KPI */}
+      {/* 1. Resumen Financiero Principal (Ingresos, Egresos, Balance y Deuda Total) */}
       <div className={styles.grid}>
-        <div className={styles.card}>
-          <p className={styles.label}>Total de socios</p>
-          <p className={styles.valor}>{totalSocios}</p>
-        </div>
         <div className={`${styles.card} ${styles.exito}`}>
-          <p className={styles.label}>Habilitados</p>
-          <p className={styles.valor}>{habilitados}</p>
+          <p className={styles.label}>Ingresos del mes</p>
+          <p className={styles.valor}>{formatearMoneda(totalIngresosMes)}</p>
+          <span style={{ fontSize: "0.78rem", color: "#64748b" }}>
+            {cantidadCuotasPagas} cuotas pagas
+            {cantidadEntradas > 0 ? ` + ${cantidadEntradas} entradas` : ""}
+          </span>
         </div>
+
         <div className={`${styles.card} ${styles.advertencia}`}>
-          <p className={styles.label}>Suspendidos</p>
-          <p className={styles.valor}>{suspendidos}</p>
+          <p className={styles.label}>Egresos del mes</p>
+          <p className={styles.valor}>{formatearMoneda(totalEgresosMes)}</p>
+          <span style={{ fontSize: "0.78rem", color: "#64748b" }}>
+            Profesores{egresosPendientesMes > 0 ? ` (${formatearMoneda(egresosPendientesMes)} pend.)` : ""}
+          </span>
         </div>
-        <div className={`${styles.card} ${styles.peligro}`}>
-          <p className={styles.label}>Denegados</p>
-          <p className={styles.valor}>{denegados}</p>
-        </div>
+
         <div className={`${styles.card} ${styles.destacado}`}>
-          <p className={styles.label}>Cobrado en el mes</p>
-          <p className={styles.valor}>{formatearMoneda(totalCobradoMes)}</p>
+          <p className={styles.label}>Balance neto</p>
+          <p
+            className={styles.valor}
+            style={{ color: balanceNetoMes < 0 ? "#dc2626" : undefined }}
+          >
+            {formatearMoneda(balanceNetoMes)}
+          </p>
+          <span style={{ fontSize: "0.78rem", color: "#64748b" }}>
+            Ingresos menos egresos pagados
+          </span>
+        </div>
+
+        <div className={`${styles.card} ${styles.peligro}`}>
+          <p className={styles.label}>Total adeudado ({cantidadSociosConDeuda} socios)</p>
+          <p className={styles.valor}>{formatearMoneda(montoTotalAdeudado)}</p>
+          <span style={{ fontSize: "0.78rem", color: "#64748b" }}>
+            {suspendidos} suspendidos · {denegados} denegados
+          </span>
         </div>
       </div>
 
-      {/* Detalle financiero según plan */}
-      <div className={styles.bloqueDetalle}>
+      {/* 2. Desglose de Ingresos por Origen */}
+      <div className={styles.bloqueDetalle} style={{ marginTop: "20px" }}>
         <div className={styles.encabezadoDetalle}>
-          <h3 className={styles.titulo}>Detalle de ingresos</h3>
+          <h3 className={styles.titulo}>Origen de los ingresos del mes</h3>
+        </div>
+
+        <div className={styles.grid} style={{ marginTop: "12px" }}>
+          <div className={styles.card}>
+            <p className={styles.label}>Cuotas de disciplinas</p>
+            <p className={styles.valor}>{formatearMoneda(ingresosCuotasDisciplinas)}</p>
+          </div>
+
+          <div className={styles.card}>
+            <p className={styles.label}>Membresías de gimnasio</p>
+            <p className={styles.valor}>{formatearMoneda(ingresosGimnasio)}</p>
+          </div>
+
+          <div className={styles.card}>
+            <p className={styles.label}>Venta de entradas</p>
+            <p className={styles.valor}>{formatearMoneda(ingresosEntradas)}</p>
+            <span style={{ fontSize: "0.78rem", color: "#64748b" }}>
+              {cantidadEntradas} entradas vendidas
+            </span>
+          </div>
+
+          <div className={styles.card}>
+            <p className={styles.label}>Padrón activo</p>
+            <p className={styles.valor}>{totalSocios}</p>
+            <span style={{ fontSize: "0.78rem", color: "#16a34a" }}>
+              {habilitados} al día
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* 3. Socios con Deuda (Cuotas impagas) */}
+      <div className={styles.bloqueDetalle} style={{ marginTop: "20px" }}>
+        <div className={styles.encabezadoDetalle}>
+          <h3 className={styles.titulo}>
+            Socios con deuda ({cantidadSociosConDeuda}) — Total: {formatearMoneda(montoTotalAdeudado)}
+          </h3>
+          {deudores.length > 8 && (
+            <button
+              type="button"
+              className={styles.btnExportar}
+              onClick={() => setMostrarTodosDeudores((prev) => !prev)}
+            >
+              {mostrarTodosDeudores ? "Ver menos" : `Ver todos (${deudores.length})`}
+            </button>
+          )}
+        </div>
+
+        {deudores.length === 0 ? (
+          <p style={{ color: "#16a34a", fontWeight: 600, margin: "12px 0 0" }}>
+            ¡Excelente! No hay socios con cuotas adeudadas en este momento.
+          </p>
+        ) : (
+          <div style={{ overflowX: "auto", marginTop: "12px" }}>
+            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.9rem" }}>
+              <thead>
+                <tr style={{ borderBottom: "1px solid #e2e8f0", textAlign: "left", color: "#475569" }}>
+                  <th style={{ padding: "10px 8px" }}>Socio</th>
+                  <th style={{ padding: "10px 8px" }}>Actividad</th>
+                  <th style={{ padding: "10px 8px" }}>Estado</th>
+                  <th style={{ padding: "10px 8px" }}>Vencimiento</th>
+                  <th style={{ padding: "10px 8px" }}>Cuotas</th>
+                  <th style={{ padding: "10px 8px" }}>Monto adeudado</th>
+                  <th style={{ padding: "10px 8px" }}>Contacto</th>
+                </tr>
+              </thead>
+              <tbody>
+                {deudoresVisibles.map((d) => {
+                  const telLimpio = String(d.telefono || "").replace(/\D/g, "");
+                  const textoWa = encodeURIComponent(
+                    `Hola ${d.nombre}, te recordamos desde ${nombreClub} que tenés un saldo pendiente de ${formatearMoneda(d.monto_adeudado)} correspondiente a tu cuota.`
+                  );
+                  return (
+                    <tr key={d.id} style={{ borderBottom: "1px solid #f1f5f9" }}>
+                      <td style={{ padding: "10px 8px", fontWeight: 600 }}>
+                        {d.nombre}{" "}
+                        <span style={{ color: "#64748b", fontWeight: 400 }}>
+                          ({d.numero_socio})
+                        </span>
+                      </td>
+                      <td style={{ padding: "10px 8px" }}>{d.disciplina}</td>
+                      <td style={{ padding: "10px 8px" }}>
+                        <span
+                          style={{
+                            padding: "3px 8px",
+                            borderRadius: "999px",
+                            fontSize: "0.75rem",
+                            fontWeight: 700,
+                            backgroundColor: d.estado === "DENEGADO" ? "#fee2e2" : "#fef3c7",
+                            color: d.estado === "DENEGADO" ? "#991b1b" : "#92400e",
+                          }}
+                        >
+                          {d.estado}
+                        </span>
+                      </td>
+                      <td style={{ padding: "10px 8px" }}>{d.fecha_vencimiento || "—"}</td>
+                      <td style={{ padding: "10px 8px" }}>{d.cuotas_adeudadas}</td>
+                      <td style={{ padding: "10px 8px", fontWeight: 700, color: "#dc2626" }}>
+                        {formatearMoneda(d.monto_adeudado)}
+                      </td>
+                      <td style={{ padding: "10px 8px" }}>
+                        {telLimpio ? (
+                          <a
+                            href={`https://wa.me/${telLimpio}?text=${textoWa}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            style={{
+                              color: "#0284c7",
+                              fontWeight: 600,
+                              textDecoration: "none",
+                            }}
+                          >
+                            WhatsApp
+                          </a>
+                        ) : (
+                          <span style={{ color: "#94a3b8" }}>Sin teléfono</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* 4. Egresos del período (Profesores + preparado para Maestranza y Buffet) */}
+      <div className={styles.bloqueDetalle} style={{ marginTop: "20px" }}>
+        <div className={styles.encabezadoDetalle}>
+          <h3 className={styles.titulo}>Egresos del período</h3>
+          <span style={{ fontSize: "0.82rem", color: "#64748b" }}>
+            Pagado: <strong>{formatearMoneda(totalEgresosMes)}</strong>
+            {egresosPendientesMes > 0 && (
+              <> · Pendiente de pago: <strong>{formatearMoneda(egresosPendientesMes)}</strong></>
+            )}
+          </span>
+        </div>
+
+        {categoriasEgresos.map((cat) => (
+          <div key={cat.codigo} style={{ marginTop: "12px" }}>
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                padding: "10px 14px",
+                backgroundColor: "#f8fafc",
+                borderRadius: "10px",
+                border: "1px solid #e2e8f0",
+              }}
+            >
+              <strong>{cat.nombre}</strong>
+              <span>
+                Pagado: <strong>{formatearMoneda(cat.pagado)}</strong>
+                {cat.pendiente > 0 ? ` | Pendiente: ${formatearMoneda(cat.pendiente)}` : ""}
+              </span>
+            </div>
+
+            {Array.isArray(cat.items) && cat.items.length > 0 ? (
+              <div style={{ overflowX: "auto", marginTop: "8px" }}>
+                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.88rem" }}>
+                  <thead>
+                    <tr style={{ borderBottom: "1px solid #e2e8f0", textAlign: "left", color: "#475569" }}>
+                      <th style={{ padding: "8px" }}>Profesor</th>
+                      <th style={{ padding: "8px" }}>Horas registradas</th>
+                      <th style={{ padding: "8px" }}>Monto</th>
+                      <th style={{ padding: "8px" }}>Estado</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {cat.items.map((item) => (
+                      <tr key={item.id} style={{ borderBottom: "1px solid #f1f5f9" }}>
+                        <td style={{ padding: "8px", fontWeight: 600 }}>{item.profesor}</td>
+                        <td style={{ padding: "8px" }}>{item.total_horas} hs</td>
+                        <td style={{ padding: "8px", fontWeight: 600 }}>{formatearMoneda(item.monto)}</td>
+                        <td style={{ padding: "8px" }}>
+                          <span
+                            style={{
+                              padding: "2px 8px",
+                              borderRadius: "999px",
+                              fontSize: "0.75rem",
+                              fontWeight: 700,
+                              backgroundColor: item.pagado ? "#dcfce7" : "#fef3c7",
+                              color: item.pagado ? "#166534" : "#92400e",
+                            }}
+                          >
+                            {item.pagado ? "PAGADO" : "PENDIENTE"}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <p style={{ fontSize: "0.85rem", color: "#64748b", margin: "8px 4px 0" }}>
+                No hay liquidaciones registradas para este período.
+              </p>
+            )}
+          </div>
+        ))}
+      </div>
+
+      {/* 5. Detalle financiero por disciplina y categoría según plan */}
+      <div className={styles.bloqueDetalle} style={{ marginTop: "20px" }}>
+        <div className={styles.encabezadoDetalle}>
+          <h3 className={styles.titulo}>Detalle de ingresos por disciplina</h3>
         </div>
 
         {!funciones.detalleDisciplinas ? (
@@ -312,7 +569,7 @@ export default function PanelFinanzas({
             {detalle && !cargandoDetalle && (
               <>
                 <div className={styles.totalGeneralBanda}>
-                  <span>Total del mes seleccionado</span>
+                  <span>Total recaudado del mes (disciplinas + entradas)</span>
                   <strong>{formatearMoneda(detalle.total_general)}</strong>
                 </div>
 
@@ -386,7 +643,7 @@ export default function PanelFinanzas({
                       <span className={styles.nombreDisciplina}>Entradas y boletería</span>
                       {funciones.entradasPartido ? (
                         <span className={styles.totalDisciplina}>
-                          {formatearMoneda(totalEntradas)}
+                          {formatearMoneda(ingresosEntradas)}
                         </span>
                       ) : (
                         <span className={styles.chipProximamente}>Plan Avanzado</span>
@@ -396,7 +653,7 @@ export default function PanelFinanzas({
                     {entradasAbierto && (
                       <div className={styles.avisoDetalle}>
                         {funciones.entradasPartido
-                          ? `Ingresos aprobados en boletería para el período: ${formatearMoneda(totalEntradas)}.`
+                          ? `Ingresos aprobados en boletería para el período: ${formatearMoneda(ingresosEntradas)} (${cantidadEntradas} entradas).`
                           : `El módulo de entradas y cobros con Mercado Pago requiere Plan Avanzado (actual: ${funciones.etiqueta}).`}
                       </div>
                     )}

@@ -1,4 +1,4 @@
-import { useEffect, useCallback } from 'react';
+import { useEffect, useCallback, useMemo } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { useAuthStore } from './store/useAuthStore';
 import Login from './pages/login/login';
@@ -9,9 +9,30 @@ import Ingreso from './pages/ingreso/ingreso';
 import AsistenciaClub from './pages/asistenciaClub/asistencia';
 import ProtectedRoute from './routes/protectionRoutes/ProtectedRoute';
 import Entradas from './pages/ventaEntradas/entradas';
+import AdminClubes from './pages/AdminClubes';
+
+function esSuperAdminActual(usuario) {
+  const rolStore = String(usuario?.rol || usuario?.role || '').toUpperCase();
+  if (rolStore === 'SUPERADMIN') return true;
+  if (typeof window === 'undefined') return false;
+  const rolLocal = String(window.localStorage.getItem('role') || '').toUpperCase();
+  if (rolLocal === 'SUPERADMIN') return true;
+  try {
+    const token = window.localStorage.getItem('token');
+    if (!token) return false;
+    const payload = JSON.parse(
+      window.atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))
+    );
+    return String(payload?.role || payload?.rol || '').toUpperCase() === 'SUPERADMIN';
+  } catch {
+    return false;
+  }
+}
 
 export default function App() {
-  const { estaAutenticado, club, plan } = useAuthStore();
+  const { estaAutenticado, usuario, club, plan } = useAuthStore();
+
+  const esSuperAdmin = useMemo(() => esSuperAdminActual(usuario), [usuario, estaAutenticado]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -23,10 +44,12 @@ export default function App() {
     root.style.setProperty('--club-secondary', secondary);
     root.style.setProperty('--club-accent', accent);
 
-    if (club?.nombre) {
+    if (esSuperAdmin) {
+      document.title = 'SuperAdmin — Gestión de Clubes';
+    } else if (club?.nombre) {
       document.title = `${club.nombre} — Gestión Deportiva`;
     }
-  }, [club]);
+  }, [club, esSuperAdmin]);
 
   const handleSolicitarUpgrade = useCallback((planActual, modulo) => {
     window.dispatchEvent(
@@ -36,7 +59,11 @@ export default function App() {
     );
   }, [club]);
 
-  const rutaPorDefecto = estaAutenticado ? '/dashboard' : '/login';
+  const rutaPorDefecto = !estaAutenticado
+    ? '/login'
+    : esSuperAdmin
+    ? '/admin/clubes'
+    : '/dashboard';
 
   return (
     <BrowserRouter>
@@ -73,6 +100,31 @@ export default function App() {
             />
           }
         />
+
+        {/* Ruta exclusiva SuperAdmin */}
+        <Route
+          element={
+            <ProtectedRoute
+              estaAutenticado={estaAutenticado}
+              club={club}
+              plan={plan}
+              rolesPermitidos={['superadmin']}
+              redirectTo="/dashboard"
+              onSolicitarUpgrade={handleSolicitarUpgrade}
+            />
+          }
+        >
+          <Route
+            path="/admin/clubes"
+            element={
+              <AdminClubes
+                club={club}
+                plan={plan}
+                onSolicitarUpgrade={handleSolicitarUpgrade}
+              />
+            }
+          />
+        </Route>
 
         {/* Rutas protegidas generales (todos los planes) */}
         <Route

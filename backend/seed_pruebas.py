@@ -33,6 +33,7 @@ with app.app_context():
             "plan_saas": "BASIC",
             "activo": True,
             "admin_email": "admin@basico.com",
+            "password": "admin123"
         },
         {
             "nombre": "Club Pro Prueba",
@@ -41,6 +42,7 @@ with app.app_context():
             "plan_saas": "PRO",
             "activo": True,
             "admin_email": "admin@pro.com",
+            "password": "admin123"
         },
         {
             "nombre": "Club Suspendido Prueba",
@@ -49,6 +51,7 @@ with app.app_context():
             "plan_saas": "PRO",
             "activo": False,
             "admin_email": "admin@suspendido.com",
+            "password": "admin123"
         },
     ]
 

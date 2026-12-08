@@ -11,49 +11,11 @@ const ETIQUETAS_PLAN = {
   AVANZADO: 'Plan Avanzado',
 };
 
-const CLUBES_INICIALES = [
-  {
-    id: 1,
-    nombre: 'Club Atlético Norte',
-    slug: 'club-norte',
-    plan: 'BASICO',
-    estado_suscripcion: 'ACTIVO',
-    vencimiento_membresia: '2026-12-20',
-    motivo_suspension: '',
-    color_primario: '#0f172a',
-    color_secundario: '#334155',
-    color_acento: '#16a34a',
-  },
-  {
-    id: 2,
-    nombre: 'Deportivo Sur',
-    slug: 'club-sur',
-    plan: 'INTERMEDIO',
-    estado_suscripcion: 'SUSPENDIDO',
-    vencimiento_membresia: '2026-11-15',
-    motivo_suspension: 'Falta de pago de membresía mensual',
-    color_primario: '#1e3a8a',
-    color_secundario: '#1d4ed8',
-    color_acento: '#0ea5e9',
-  },
-  {
-    id: 3,
-    nombre: 'Polideportivo Central',
-    slug: 'club-central',
-    plan: 'AVANZADO',
-    estado_suscripcion: 'ACTIVO',
-    vencimiento_membresia: '2027-01-10',
-    motivo_suspension: '',
-    color_primario: '#4c1d95',
-    color_secundario: '#6d28d9',
-    color_acento: '#f59e0b',
-  },
-];
-
 const FORM_VACIO = {
   id: null,
   nombre: '',
   slug: '',
+  prefijo_socio: '',
   plan: 'INTERMEDIO',
   estado_suscripcion: 'ACTIVO',
   vencimiento_membresia: '',
@@ -61,6 +23,9 @@ const FORM_VACIO = {
   color_primario: '#0f172a',
   color_secundario: '#334155',
   color_acento: '#0284c7',
+  admin_nombre: '',
+  admin_email: '',
+  admin_password: '',
 };
 
 function generarSlug(texto) {
@@ -72,18 +37,12 @@ function generarSlug(texto) {
     .replace(/^-+|-+$/g, '');
 }
 
-function leerClubesLocales() {
-  if (typeof window === 'undefined') return CLUBES_INICIALES;
-  try {
-    const raw = window.localStorage.getItem('admin_clubes_lista');
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-    }
-  } catch {
-    // Usa datos iniciales si falla el parseo
-  }
-  return CLUBES_INICIALES;
+function sumar30Dias(fechaStr) {
+  const base = fechaStr ? new Date(`${fechaStr}T12:00:00`) : new Date();
+  const hoy = new Date();
+  const referencia = base > hoy ? base : hoy;
+  referencia.setDate(referencia.getDate() + 30);
+  return referencia.toISOString().slice(0, 10);
 }
 
 export default function AdminClubes({
@@ -91,7 +50,7 @@ export default function AdminClubes({
   plan: planProp = null,
   onSolicitarUpgrade,
 }) {
-  const [clubes, setClubes] = useState(leerClubesLocales);
+  const [clubes, setClubes] = useState([]);
   const [cargando, setCargando] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [feedback, setFeedback] = useState(null);
@@ -108,50 +67,52 @@ export default function AdminClubes({
     clubProp?.apiUrl ||
     clubProp?.api_url ||
     import.meta.env.VITE_API_URL ||
-    '';
+    'http://localhost:5000';
 
-  const guardarLocal = useCallback((lista) => {
-    setClubes(lista);
-    if (typeof window !== 'undefined') {
-      try {
-        window.localStorage.setItem('admin_clubes_lista', JSON.stringify(lista));
-      } catch {
-        // Ignora errores de cuota en localStorage
-      }
-    }
+  const getHeaders = useCallback(() => {
+    const token =
+      typeof window !== 'undefined' ? window.localStorage.getItem('token') || '' : '';
+    return {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    };
   }, []);
 
   const cargarClubes = useCallback(async () => {
-    if (!apiUrl) return;
     setCargando(true);
     try {
-      const token =
-        typeof window !== 'undefined' ? window.localStorage.getItem('token') || '' : '';
       const res = await fetch(`${apiUrl}/admin/clubes`, {
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
+        headers: getHeaders(),
       });
-      if (!res.ok) return;
       const data = await res.json().catch(() => null);
-      const lista = Array.isArray(data) ? data : data?.clubes;
-      if (Array.isArray(lista) && lista.length > 0) {
-        guardarLocal(lista);
+      if (!res.ok) {
+        setFeedback({
+          tipo: 'error',
+          texto: data?.error || 'No se pudieron cargar los clubes desde el servidor.',
+        });
+        return;
       }
+      const lista = Array.isArray(data) ? data : data?.clubes || [];
+      setClubes(lista);
     } catch {
-      // Mantiene la lista local si el endpoint aún no existe
+      setFeedback({
+        tipo: 'error',
+        texto: 'Error de conexión con el servidor al listar clubes.',
+      });
     } finally {
       setCargando(false);
     }
-  }, [apiUrl, guardarLocal]);
+  }, [apiUrl, getHeaders]);
 
   useEffect(() => {
     cargarClubes();
   }, [cargarClubes]);
 
   const abrirNuevo = () => {
-    setForm(FORM_VACIO);
+    setForm({
+      ...FORM_VACIO,
+      vencimiento_membresia: sumar30Dias(''),
+    });
     setModalAbierto(true);
     setFeedback(null);
   };
@@ -161,7 +122,8 @@ export default function AdminClubes({
       id: item.id,
       nombre: item.nombre || '',
       slug: item.slug || '',
-      plan: item.plan || 'INTERMEDIO',
+      prefijo_socio: item.prefijo_socio || '',
+      plan: item.plan || item.plan_saas || 'INTERMEDIO',
       estado_suscripcion: item.estado_suscripcion || 'ACTIVO',
       vencimiento_membresia: item.vencimiento_membresia
         ? String(item.vencimiento_membresia).slice(0, 10)
@@ -170,6 +132,9 @@ export default function AdminClubes({
       color_primario: item.color_primario || '#0f172a',
       color_secundario: item.color_secundario || '#334155',
       color_acento: item.color_acento || '#0284c7',
+      admin_nombre: '',
+      admin_email: '',
+      admin_password: '',
     });
     setModalAbierto(true);
     setFeedback(null);
@@ -197,6 +162,14 @@ export default function AdminClubes({
       return;
     }
 
+    if (!form.id && form.admin_email && !form.admin_password) {
+      setFeedback({
+        tipo: 'error',
+        texto: 'Ingresá una contraseña inicial para el administrador del club.',
+      });
+      return;
+    }
+
     setGuardando(true);
     setFeedback(null);
 
@@ -211,53 +184,87 @@ export default function AdminClubes({
     };
 
     try {
-      if (apiUrl) {
-        const token =
-          typeof window !== 'undefined' ? window.localStorage.getItem('token') || '' : '';
-        const esEdicion = Boolean(form.id);
-        const url = esEdicion
-          ? `${apiUrl}/admin/clubes/${form.id}`
-          : `${apiUrl}/admin/clubes`;
+      const esEdicion = Boolean(form.id);
+      const url = esEdicion
+        ? `${apiUrl}/admin/clubes/${form.id}`
+        : `${apiUrl}/admin/clubes`;
 
-        const res = await fetch(url, {
-          method: esEdicion ? 'PUT' : 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            ...(token ? { Authorization: `Bearer ${token}` } : {}),
-          },
-          body: JSON.stringify(payload),
+      const res = await fetch(url, {
+        method: esEdicion ? 'PUT' : 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify(payload),
+      });
+
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        setFeedback({
+          tipo: 'error',
+          texto: data.error || 'No se pudo guardar el club.',
         });
-
-        if (res.ok) {
-          const guardado = await res.json().catch(() => null);
-          const itemFinal = guardado?.club || guardado || payload;
-          const actualizada = esEdicion
-            ? clubes.map((c) => (c.id === form.id ? { ...c, ...itemFinal } : c))
-            : [...clubes, { ...itemFinal, id: itemFinal.id ?? Date.now() }];
-          guardarLocal(actualizada);
-          setModalAbierto(false);
-          setFeedback({
-            tipo: 'ok',
-            texto: esEdicion ? 'Club actualizado correctamente.' : 'Club creado correctamente.',
-          });
-          return;
-        }
+        return;
       }
 
-      const actualizada = form.id
-        ? clubes.map((c) => (c.id === form.id ? { ...c, ...payload } : c))
-        : [...clubes, { ...payload, id: Date.now() }];
-
-      guardarLocal(actualizada);
+      const itemFinal = data?.club || payload;
+      setClubes((prev) =>
+        esEdicion
+          ? prev.map((c) => (c.id === form.id ? { ...c, ...itemFinal } : c))
+          : [...prev, itemFinal]
+      );
       setModalAbierto(false);
       setFeedback({
         tipo: 'ok',
-        texto: form.id
-          ? 'Club actualizado (guardado en sesión/local).'
-          : 'Club agregado (guardado en sesión/local).',
+        texto: esEdicion
+          ? 'Club actualizado correctamente.'
+          : form.admin_email
+          ? `Club creado junto con el usuario admin (${form.admin_email}).`
+          : 'Club creado correctamente.',
+      });
+    } catch {
+      setFeedback({
+        tipo: 'error',
+        texto: 'Error de red al guardar el club.',
       });
     } finally {
       setGuardando(false);
+    }
+  };
+
+  const renovar30Dias = async (item) => {
+    const nuevaFecha = sumar30Dias(item.vencimiento_membresia);
+    try {
+      const res = await fetch(`${apiUrl}/admin/clubes/${item.id}`, {
+        method: 'PUT',
+        headers: getHeaders(),
+        body: JSON.stringify({
+          estado_suscripcion: 'ACTIVO',
+          vencimiento_membresia: nuevaFecha,
+          motivo_suspension: '',
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setFeedback({ tipo: 'error', texto: data.error || 'Error al renovar membresía.' });
+        return;
+      }
+      setClubes((prev) =>
+        prev.map((c) =>
+          c.id === item.id
+            ? {
+                ...c,
+                estado_suscripcion: 'ACTIVO',
+                vencimiento_membresia: nuevaFecha,
+                motivo_suspension: '',
+              }
+            : c
+        )
+      );
+      setFeedback({
+        tipo: 'ok',
+        texto: `Membresía de ${item.nombre} renovada hasta el ${nuevaFecha}.`,
+      });
+    } catch {
+      setFeedback({ tipo: 'error', texto: 'Error de conexión al renovar.' });
     }
   };
 
@@ -268,73 +275,74 @@ export default function AdminClubes({
       ? item.motivo_suspension || 'Falta de pago de membresía'
       : '';
 
-    if (apiUrl) {
-      try {
-        const token =
-          typeof window !== 'undefined' ? window.localStorage.getItem('token') || '' : '';
-        await fetch(`${apiUrl}/admin/clubes/${item.id}/estado`, {
-          method: 'PATCH',
-          headers: {
-            'Content-Type': 'application/json',
-            ...(token ? { Authorization: `Bearer ${token}` } : {}),
-          },
-          body: JSON.stringify({
-            estado_suscripcion: nuevoEstado,
-            motivo_suspension: motivo,
-          }),
-        });
-      } catch {
-        // Continúa actualizando estado local
+    try {
+      const res = await fetch(`${apiUrl}/admin/clubes/${item.id}/estado`, {
+        method: 'PATCH',
+        headers: getHeaders(),
+        body: JSON.stringify({
+          estado_suscripcion: nuevoEstado,
+          motivo_suspension: motivo,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setFeedback({ tipo: 'error', texto: data.error || 'Error al cambiar el estado.' });
+        return;
       }
-    }
 
-    const actualizada = clubes.map((c) =>
-      c.id === item.id
-        ? { ...c, estado_suscripcion: nuevoEstado, motivo_suspension: motivo }
-        : c
-    );
-    guardarLocal(actualizada);
-    setFeedback({
-      tipo: 'ok',
-      texto: suspender
-        ? `Servicio suspendido para ${item.nombre} por falta de pago.`
-        : `Servicio reactivado para ${item.nombre}.`,
-    });
+      setClubes((prev) =>
+        prev.map((c) =>
+          c.id === item.id
+            ? { ...c, estado_suscripcion: nuevoEstado, motivo_suspension: motivo }
+            : c
+        )
+      );
+      setFeedback({
+        tipo: 'ok',
+        texto: suspender
+          ? `Servicio suspendido para ${item.nombre}.`
+          : `Servicio reactivado para ${item.nombre}.`,
+      });
+    } catch {
+      setFeedback({ tipo: 'error', texto: 'Error de conexión al cambiar estado.' });
+    }
   };
 
   const eliminarClub = async (id) => {
-    if (apiUrl) {
-      try {
-        const token =
-          typeof window !== 'undefined' ? window.localStorage.getItem('token') || '' : '';
-        await fetch(`${apiUrl}/admin/clubes/${id}`, {
-          method: 'DELETE',
-          headers: {
-            'Content-Type': 'application/json',
-            ...(token ? { Authorization: `Bearer ${token}` } : {}),
-          },
+    try {
+      const res = await fetch(`${apiUrl}/admin/clubes/${id}`, {
+        method: 'DELETE',
+        headers: getHeaders(),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setConfirmarEliminarId(null);
+        setFeedback({
+          tipo: 'error',
+          texto: data.error || 'No se pudo eliminar el club.',
         });
-      } catch {
-        // Continúa eliminando localmente
+        return;
       }
-    }
 
-    const actualizada = clubes.filter((c) => c.id !== id);
-    guardarLocal(actualizada);
-    setConfirmarEliminarId(null);
-    setFeedback({ tipo: 'ok', texto: 'Club eliminado del listado.' });
+      setClubes((prev) => prev.filter((c) => c.id !== id));
+      setConfirmarEliminarId(null);
+      setFeedback({ tipo: 'ok', texto: 'Club eliminado correctamente.' });
+    } catch {
+      setFeedback({ tipo: 'error', texto: 'Error de conexión al eliminar.' });
+    }
   };
 
   const clubesFiltrados = useMemo(() => {
     const q = busqueda.trim().toLowerCase();
     return clubes.filter((item) => {
+      const planItem = item.plan || item.plan_saas;
       const coincideTexto =
         !q ||
         String(item.nombre || '').toLowerCase().includes(q) ||
         String(item.slug || '').toLowerCase().includes(q);
       const coincideEstado =
         filtroEstado === 'TODOS' || item.estado_suscripcion === filtroEstado;
-      const coincidePlan = filtroPlan === 'TODOS' || item.plan === filtroPlan;
+      const coincidePlan = filtroPlan === 'TODOS' || planItem === filtroPlan;
       return coincideTexto && coincideEstado && coincidePlan;
     });
   }, [clubes, busqueda, filtroEstado, filtroPlan]);
@@ -365,7 +373,7 @@ export default function AdminClubes({
   return (
     <div className={styles.page} style={estiloPagina}>
       <Navbar
-        club={clubProp}
+        club={{ ...clubProp, nombre: clubProp?.nombre || 'Panel SuperAdmin' }}
         plan={planProp || 'AVANZADO'}
         onSolicitarUpgrade={onSolicitarUpgrade}
       />
@@ -411,7 +419,7 @@ export default function AdminClubes({
             </strong>
           </div>
           <div className={styles.kpiCard}>
-            <span className={styles.kpiLabel}>Suspendidos (falta de pago)</span>
+            <span className={styles.kpiLabel}>Suspendidos</span>
             <strong className={`${styles.kpiValue} ${styles.textDanger}`}>
               {resumen.suspendidos}
             </strong>
@@ -483,6 +491,7 @@ export default function AdminClubes({
               </thead>
               <tbody>
                 {clubesFiltrados.map((item) => {
+                  const planItem = item.plan || item.plan_saas;
                   const suspendido = item.estado_suscripcion === 'SUSPENDIDO';
                   const vencido = item.estado_suscripcion === 'VENCIDO';
                   const badgeClase = suspendido
@@ -495,7 +504,9 @@ export default function AdminClubes({
                     <tr key={item.id}>
                       <td>
                         <div className={styles.clubNombre}>{item.nombre}</div>
-                        <div className={styles.clubSlug}>{item.slug}</div>
+                        <div className={styles.clubSlug}>
+                          {item.slug} {item.prefijo_socio ? `(${item.prefijo_socio})` : ''}
+                        </div>
                         {suspendido && item.motivo_suspension && (
                           <div className={styles.motivoTexto}>
                             Motivo: {item.motivo_suspension}
@@ -504,7 +515,7 @@ export default function AdminClubes({
                       </td>
                       <td>
                         <span className={styles.planPill}>
-                          {ETIQUETAS_PLAN[item.plan] || item.plan}
+                          {ETIQUETAS_PLAN[planItem] || planItem}
                         </span>
                       </td>
                       <td>
@@ -540,6 +551,15 @@ export default function AdminClubes({
                             onClick={() => abrirEditar(item)}
                           >
                             Editar
+                          </button>
+
+                          <button
+                            type="button"
+                            className={styles.btnActivar}
+                            onClick={() => renovar30Dias(item)}
+                            title="Extender vencimiento 30 días y activar"
+                          >
+                            +30d
                           </button>
 
                           <button
@@ -726,8 +746,60 @@ export default function AdminClubes({
               </div>
             </div>
 
+            {!form.id && (
+              <div className={styles.formGrid} style={{ marginTop: '12px', paddingTop: '12px', borderTop: '1px solid #e2e8f0' }}>
+                <div className={styles.campo}>
+                  <label htmlFor="admin-nombre" className={styles.label}>
+                    Nombre Admin del Club (opcional)
+                  </label>
+                  <input
+                    id="admin-nombre"
+                    type="text"
+                    className={styles.input}
+                    value={form.admin_nombre}
+                    onChange={(e) =>
+                      setForm((prev) => ({ ...prev, admin_nombre: e.target.value }))
+                    }
+                    placeholder="Ej: Juan Pérez"
+                  />
+                </div>
+
+                <div className={styles.campo}>
+                  <label htmlFor="admin-email" className={styles.label}>
+                    Email Admin inicial
+                  </label>
+                  <input
+                    id="admin-email"
+                    type="email"
+                    className={styles.input}
+                    value={form.admin_email}
+                    onChange={(e) =>
+                      setForm((prev) => ({ ...prev, admin_email: e.target.value }))
+                    }
+                    placeholder="admin@club.com"
+                  />
+                </div>
+
+                <div className={styles.campo}>
+                  <label htmlFor="admin-password" className={styles.label}>
+                    Contraseña inicial
+                  </label>
+                  <input
+                    id="admin-password"
+                    type="password"
+                    className={styles.input}
+                    value={form.admin_password}
+                    onChange={(e) =>
+                      setForm((prev) => ({ ...prev, admin_password: e.target.value }))
+                    }
+                    placeholder="Mínimo 6 caracteres"
+                  />
+                </div>
+              </div>
+            )}
+
             {form.estado_suscripcion === 'SUSPENDIDO' && (
-              <div className={styles.campo}>
+              <div className={styles.campo} style={{ marginTop: '10px' }}>
                 <label htmlFor="club-motivo" className={styles.label}>
                   Motivo de suspensión
                 </label>
@@ -769,4 +841,4 @@ export default function AdminClubes({
       )}
     </div>
   );
-}cxx
+}

@@ -4,6 +4,7 @@
 # ──────────────────────────────────────────────
 
 import os
+from datetime import date
 from flask import Flask, jsonify, request
 from flask_cors import CORS
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -66,12 +67,12 @@ def create_app():
     init_scheduler(app)
 
     with app.app_context():
-        # En desarrollo crea tablas si no existen; en producción usar `flask db upgrade`
         if not Settings.IS_PRODUCTION:
             db.create_all()
             seed_empresa_admin()
 
-    # ── Registro de Blueprints (sin prefijos duplicados) ──
+    # ── Registro de Blueprints ──
+    from routes.superadmin import superadmin_bp
     from routes.socios import socios_bp
     from routes.disciplinas import disciplinas_bp
     from routes.usuarios import usuarios_bp
@@ -82,6 +83,7 @@ def create_app():
     from controllers.profesor_controller import profesores_bp
     from controllers.ingreso_controller import ingreso_bp
 
+    app.register_blueprint(superadmin_bp)
     app.register_blueprint(socios_bp)
     app.register_blueprint(disciplinas_bp)
     app.register_blueprint(usuarios_bp)
@@ -134,12 +136,18 @@ def create_app():
 
         if usuario.rol.upper() != "SUPERADMIN":
             club = db.session.get(Club, usuario.club_id) if usuario.club_id else None
-            if not club or not club.activo:
+            if not club or not club.activo or getattr(club, "estado_suscripcion", "ACTIVO") == "SUSPENDIDO":
+                motivo = getattr(club, "motivo_suspension", None) or "La suscripción de esta institución se encuentra suspendida o inactiva."
+                return jsonify({"error": motivo}), 403
+
+            vencimiento = getattr(club, "vencimiento_membresia", None)
+            if vencimiento and vencimiento < date.today():
                 return jsonify({
-                    "error": "La suscripción de esta institución se encuentra suspendida o inactiva"
+                    "error": "La membresía del club se encuentra vencida. Contactá al soporte para renovarla."
                 }), 403
+
             club_data = club.to_dict()
-            plan_activo = club_data.get("plan") or getattr(club, "plan", None) or "AVANZADO"
+            plan_activo = club_data.get("plan") or getattr(club, "plan_saas", None) or "BASICO"
 
         token = generar_token(
             user_id=usuario.id,

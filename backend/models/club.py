@@ -32,13 +32,20 @@ class Club(db.Model):
     mp_access_token_enc = db.Column(db.Text, nullable=True)
     mp_public_key = db.Column(db.String(255), nullable=True)
 
-    # Estado comercial en tu SaaS
+    # Estado comercial y suscripción en el SaaS
     activo = db.Column(db.Boolean, default=True, nullable=False)
-    plan_saas = db.Column(db.String(30), default='PRO', nullable=False)
+    plan_saas = db.Column(db.String(30), default='BASICO', nullable=False)  # BASICO, INTERMEDIO, AVANZADO
+    estado_suscripcion = db.Column(db.String(20), default='ACTIVO', nullable=False)  # ACTIVO, SUSPENDIDO, VENCIDO
+    vencimiento_membresia = db.Column(db.Date, nullable=True)
+    motivo_suspension = db.Column(db.String(255), nullable=True)
     created_at = db.Column(db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
+    # Colores de marca configurables por el SuperAdmin
+    color_primario = db.Column(db.String(20), default='#0f172a', nullable=True)
+    color_secundario = db.Column(db.String(20), default='#334155', nullable=True)
+    color_acento = db.Column(db.String(20), default='#0284c7', nullable=True)
+
     def set_mp_access_token(self, plain_token: str):
-        """Cifra el token de Mercado Pago antes de guardarlo en la base de datos."""
         if not plain_token:
             self.mp_access_token_enc = None
             return
@@ -49,7 +56,6 @@ class Club(db.Model):
         self.mp_access_token_enc = fernet.encrypt(plain_token.encode()).decode()
 
     def get_mp_access_token(self) -> str | None:
-        """Descifra el token de Mercado Pago para operar con el SDK."""
         if not self.mp_access_token_enc:
             return None
         if not Settings.ENCRYPTION_KEY:
@@ -79,4 +85,10 @@ class Club(db.Model):
             "activo": self.activo,
             "plan_saas": self.plan_saas,
             "plan": self.plan_saas,
+            "estado_suscripcion": self.estado_suscripcion,
+            "vencimiento_membresia": self.vencimiento_membresia.isoformat() if self.vencimiento_membresia else "",
+            "motivo_suspension": self.motivo_suspension or "",
+            "color_primario": self.color_primario or "#0f172a",
+            "color_secundario": self.color_secundario or "#334155",
+            "color_acento": self.color_acento or "#0284c7",
         }

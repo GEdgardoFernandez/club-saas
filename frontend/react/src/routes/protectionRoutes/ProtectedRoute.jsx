@@ -44,15 +44,15 @@ const NIVEL_PLAN = {
 
 function validarPermisoPlan({ club = {}, planProp = null, requierePlan = null, feature = null }) {
   const codigoPlan = normalizarClavePlan(
-    planProp || club.plan || club.plan_nombre || club.tipo_plan || 'AVANZADO'
+    planProp || club?.plan || club?.plan_nombre || club?.tipo_plan || 'AVANZADO'
   );
 
   if (feature) {
     const custom =
-      club.funciones_plan ||
-      club.funcionesPlan ||
-      club.features ||
-      club.permisos_plan ||
+      club?.funciones_plan ||
+      club?.funcionesPlan ||
+      club?.features ||
+      club?.permisos_plan ||
       null;
 
     if (Array.isArray(custom)) {
@@ -114,33 +114,39 @@ export default function ProtectedRoute({
     return <Navigate to={loginPath} state={{ from: location }} replace />;
   }
 
+  const rolActual = String(
+    payloadToken?.role || payloadToken?.rol || localStorage.getItem('role') || ''
+  )
+    .toLowerCase()
+    .trim();
+
   if (Array.isArray(rolesPermitidos) && rolesPermitidos.length > 0) {
-    const rolActual = String(
-      payloadToken?.role || payloadToken?.rol || localStorage.getItem('role') || ''
-    )
-      .toLowerCase()
-      .trim();
     const permitidosLower = rolesPermitidos.map((r) => String(r).toLowerCase().trim());
     if (!permitidosLower.includes(rolActual)) {
       return <Navigate to={redirectTo} state={{ from: location }} replace />;
     }
   }
 
-  const planEfectivo = normalizarClavePlan(
-    planProp ||
-      payloadToken?.plan ||
-      club?.plan ||
-      club?.plan_nombre ||
-      localStorage.getItem('plan') ||
-      'AVANZADO'
-  );
+  const planEfectivo =
+    rolActual === 'superadmin'
+      ? 'AVANZADO'
+      : normalizarClavePlan(
+          planProp ||
+            payloadToken?.plan ||
+            club?.plan ||
+            club?.plan_nombre ||
+            localStorage.getItem('plan') ||
+            'AVANZADO'
+        );
 
-  const autorizadoPorPlan = validarPermisoPlan({
-    club,
-    planProp: planEfectivo,
-    requierePlan,
-    feature,
-  });
+  const autorizadoPorPlan =
+    rolActual === 'superadmin' ||
+    validarPermisoPlan({
+      club,
+      planProp: planEfectivo,
+      requierePlan,
+      feature,
+    });
 
   if (!autorizadoPorPlan) {
     if (bloquearEnSitio) {
@@ -219,5 +225,5 @@ export default function ProtectedRoute({
     onSolicitarUpgrade,
   };
 
-  return children ?? <Outlet context={contextoOutlet} />;
+  return children ?? <Outlet context={contextOutlet} />;
 }

@@ -1,13 +1,14 @@
 # ──────────────────────────────────────────────
 # backend/middlewares/auth_middleware.py
-# Middleware JWT Multi-Tenant con control de roles normalizado
+# Middleware JWT Multi-Tenant con control de roles y suscripción
 # ──────────────────────────────────────────────
 
 import jwt
 from functools import wraps
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone, date
 from flask import request, jsonify, g
 from config.settings import Settings
+from models.club import Club
 
 ALGORITHM = "HS256"
 
@@ -48,6 +49,22 @@ def token_required(f):
             if club_id is None and role != "SUPERADMIN":
                 return jsonify({"error": "Token inválido: falta identificación de institución"}), 401
 
+            # Validar estado comercial del club para usuarios que no son SUPERADMIN
+            if role != "SUPERADMIN" and club_id is not None:
+                club = Club.query.get(club_id)
+                if not club or not club.activo or club.estado_suscripcion == "SUSPENDIDO":
+                    motivo = getattr(club, "motivo_suspension", None) or "Suscripción suspendida. Contactá al administrador."
+                    return jsonify({
+                        "error": motivo,
+                        "codigo": "CLUB_SUSPENDIDO"
+                    }), 403
+
+                if club.vencimiento_membresia and club.vencimiento_membresia < date.today():
+                    return jsonify({
+                        "error": "La membresía del club se encuentra vencida.",
+                        "codigo": "CLUB_VENCIDO"
+                    }), 403
+
             g.current_user = {
                 "user_id": payload.get("user_id"),
                 "username": payload.get("sub"),
@@ -73,7 +90,6 @@ def roles_allowed(roles: list[str]):
                 return jsonify({"error": "No autenticado"}), 401
 
             user_role = g.current_user.get("role", "")
-            # SUPERADMIN tiene acceso a cualquier ruta administrativa si fuera necesario
             if user_role != "SUPERADMIN" and user_role not in roles_normalizados:
                 return jsonify({
                     "error": f"Acceso denegado — requiere rol: {', '.join(roles_normalizados)}"
@@ -81,3 +97,13 @@ def roles_allowed(roles: list[str]):
             return f(*args, **kwargs)
         return decorated
     return decorator
+
+
+def superadmin_required(f):
+    @wraps(f)
+    @token_required
+    def decorated(*args, **kwargs):
+        if g.current_user.get("role") != "SUPERADMIN":
+            return jsonify({"error": "Acceso exclusivo para SuperAdmin"}), 403
+        return f(*args, **kwargs)
+    return decorated

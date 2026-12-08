@@ -22,6 +22,28 @@ from middlewares.auth_middleware import token_required, roles_allowed
 
 socios_bp = Blueprint('socios', __name__, url_prefix='/socios')
 
+LIMITES_SOCIOS_POR_PLAN = {
+    'BASICO': 150,
+    'INTERMEDIO': 500,
+    'AVANZADO': None,
+}
+
+
+def verificar_limite_socios(club: Club):
+    """Valida si el club alcanzó el máximo de socios activos permitidos por su plan."""
+    plan = (getattr(club, 'plan_saas', 'BASICO') or 'BASICO').upper()
+    limite = LIMITES_SOCIOS_POR_PLAN.get(plan)
+
+    if limite is not None:
+        total_activos = Socio.query.filter_by(club_id=club.id, activo=True).count()
+        if total_activos >= limite:
+            return False, (
+                f"Alcanzaste el límite de {limite} socios activos del plan {plan}. "
+                "Actualizá tu plan para seguir incorporando socios."
+            )
+
+    return True, None
+
 
 def normalizar_disciplina_texto(valor):
     """Normaliza texto de disciplina para evitar duplicados como 'voley' / 'Voley' / 'Vóley'."""
@@ -118,9 +140,17 @@ def registrar_socio():
     """Registra un nuevo socio en el club autenticado, sube su foto y genera cuota inicial."""
     try:
         club_id = g.current_user['club_id']
-        club = Club.query.get(club_id)
+        club = db.session.get(Club, club_id)
         if not club or not club.activo:
             return jsonify({"error": "Institución no encontrada o inactiva"}), 403
+
+        # ── Validación de límite de socios del Plan SaaS ──
+        permitido, msg_limite = verificar_limite_socios(club)
+        if not permitido:
+            return jsonify({
+                "error": msg_limite,
+                "codigo": "LIMITE_PLAN_ALCANZADO"
+            }), 403
 
         datos = request.get_json(silent=True) or {}
         if not datos:
@@ -321,6 +351,17 @@ def modificar_socio(socio_id):
         datos = request.get_json(silent=True) or {}
         if not datos:
             return jsonify({"error": "No se proporcionaron datos para actualizar"}), 400
+
+        # Si se intenta reactivar un socio dado de baja, validar límite del plan
+        if 'activo' in datos and bool(datos['activo']) and not socio.activo:
+            club = db.session.get(Club, club_id)
+            if club:
+                permitido, msg_limite = verificar_limite_socios(club)
+                if not permitido:
+                    return jsonify({
+                        "error": msg_limite,
+                        "codigo": "LIMITE_PLAN_ALCANZADO"
+                    }), 403
 
         if 'nombre' in datos and datos['nombre'] is not None:
             socio.nombre = str(datos['nombre']).strip()

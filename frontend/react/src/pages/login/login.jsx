@@ -26,6 +26,28 @@ function normalizarClavePlan(planRaw) {
   return 'AVANZADO';
 }
 
+function detectarRolPostLogin() {
+  const estadoStore = useAuthStore.getState?.() || {};
+  const rolStore = String(
+    estadoStore.usuario?.rol || estadoStore.usuario?.role || ''
+  ).toUpperCase();
+  if (rolStore) return rolStore;
+
+  const rolLocal = String(localStorage.getItem('role') || '').toUpperCase();
+  if (rolLocal) return rolLocal;
+
+  try {
+    const token = localStorage.getItem('token');
+    if (!token) return '';
+    const payload = JSON.parse(
+      window.atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))
+    );
+    return String(payload?.role || payload?.rol || '').toUpperCase();
+  } catch {
+    return '';
+  }
+}
+
 const ETIQUETAS_PLAN = {
   BASICO: 'Plan Básico',
   INTERMEDIO: 'Plan Intermedio',
@@ -93,7 +115,10 @@ export default function Login({
     setCargando(false);
 
     if (exito) {
-      navigate('/dashboard');
+      const rol = detectarRolPostLogin();
+      navigate(rol === 'SUPERADMIN' ? '/admin/clubes' : '/dashboard', {
+        replace: true,
+      });
     }
   };
 

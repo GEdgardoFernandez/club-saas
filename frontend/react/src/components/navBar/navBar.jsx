@@ -29,17 +29,31 @@ function normalizarClavePlan(planRaw) {
   return 'AVANZADO';
 }
 
+function esSuperAdmin() {
+  if (typeof window === 'undefined') return false;
+  const rol = String(window.localStorage.getItem('role') || '').toUpperCase();
+  if (rol === 'SUPERADMIN') return true;
+  try {
+    const token = window.localStorage.getItem('token');
+    if (!token) return false;
+    const payload = JSON.parse(window.atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+    return String(payload?.role || payload?.rol || '').toUpperCase() === 'SUPERADMIN';
+  } catch {
+    return false;
+  }
+}
+
 function resolverFuncionesNav(club = {}, planProp = null) {
   const codigo = normalizarClavePlan(
-    planProp || club.plan || club.plan_nombre || club.tipo_plan || 'AVANZADO'
+    planProp || club?.plan || club?.plan_nombre || club?.tipo_plan || 'AVANZADO'
   );
   const base = PERMISOS_NAV_POR_PLAN[codigo] || PERMISOS_NAV_POR_PLAN.AVANZADO;
 
   const custom =
-    club.funciones_plan ||
-    club.funcionesPlan ||
-    club.features ||
-    club.permisos_plan ||
+    club?.funciones_plan ||
+    club?.funcionesPlan ||
+    club?.features ||
+    club?.permisos_plan ||
     null;
 
   if (Array.isArray(custom)) {
@@ -82,13 +96,14 @@ export default function Navbar({
   const navigate = useNavigate();
   const { pathname } = useLocation();
 
+  const superAdmin = useMemo(() => esSuperAdmin(), []);
   const funciones = useMemo(() => resolverFuncionesNav(club, plan), [club, plan]);
 
-  const colorPrimario = club.colorPrimario || club.color_primario || '#0f172a';
-  const colorSecundario = club.colorSecundario || club.color_secundario || '#334155';
-  const colorAcento = club.colorAcento || club.color_acento || '#0284c7';
-  const logoClub = club.logoUrl || club.logo_url || '';
-  const nombreClub = club.nombre || 'Panel de Gestión';
+  const colorPrimario = club?.colorPrimario || club?.color_primario || '#0f172a';
+  const colorSecundario = club?.colorSecundario || club?.color_secundario || '#334155';
+  const colorAcento = club?.colorAcento || club?.color_acento || '#0284c7';
+  const logoClub = club?.logoUrl || club?.logo_url || '';
+  const nombreClub = club?.nombre || (superAdmin ? 'SuperAdmin SaaS' : 'Panel de Gestión');
 
   const estiloTema = {
     '--nav-primary': colorPrimario,
@@ -123,51 +138,67 @@ export default function Navbar({
         <button
           type="button"
           className={styles.brand}
-          onClick={() => navigate('/dashboard')}
+          onClick={() => navigate(superAdmin ? '/admin/clubes' : '/dashboard')}
         >
           {nombreClub}
         </button>
-        <span className={styles.planBadge}>{funciones.etiqueta}</span>
+        <span className={styles.planBadge}>
+          {superAdmin ? 'SUPERADMIN' : funciones.etiqueta}
+        </span>
       </div>
 
       <nav className={styles.nav} aria-label="Navegación principal">
-        <button
-          type="button"
-          className={`${styles.navLink} ${
-            pathname === '/dashboard' ? styles.active : ''
-          }`}
-          onClick={() => navigate('/dashboard')}
-        >
-          Inicio
-        </button>
+        {superAdmin ? (
+          <button
+            type="button"
+            className={`${styles.navLink} ${
+              pathname.startsWith('/admin/clubes') ? styles.active : ''
+            }`}
+            onClick={() => navigate('/admin/clubes')}
+          >
+            Clubes y Planes
+          </button>
+        ) : (
+          <>
+            <button
+              type="button"
+              className={`${styles.navLink} ${
+                pathname === '/dashboard' ? styles.active : ''
+              }`}
+              onClick={() => navigate('/dashboard')}
+            >
+              Inicio
+            </button>
 
-        <button
-          type="button"
-          className={`${styles.navLink} ${
-            pathname.startsWith('/socios') ? styles.active : ''
-          }`}
-          onClick={() => navigate('/socios')}
-        >
-          Socios
-        </button>
+            <button
+              type="button"
+              className={`${styles.navLink} ${
+                pathname.startsWith('/socios') ? styles.active : ''
+              }`}
+              onClick={() => navigate('/socios')}
+            >
+              Socios
+            </button>
 
-        <button
-          type="button"
-          className={`${styles.navLink} ${
-            pathname.startsWith('/finanzas') ? styles.active : ''
-          } ${!funciones.finanzas ? styles.locked : ''}`}
-          onClick={handleFinanzasClick}
-          title={
-            funciones.finanzas
-              ? 'Ir a Finanzas'
-              : `Disponible desde Plan Intermedio (actual: ${funciones.etiqueta})`
-          }
-        >
-          Finanzas
-          {!funciones.finanzas ? (
-            <span className={styles.lockTag}>Plan</span>
-          ) : null}
-        </button>
+            <button
+              type="button"
+              className={`${styles.navLink} ${
+                pathname.startsWith('/finanzas') ? styles.active : ''
+              } ${!funciones.finanzas ? styles.locked : ''}`}
+              onClick={handleFinanzasClick}
+              title={
+                funciones.finanzas
+                  ? 'Ir a Finanzas'
+                  : `Disponible desde Plan Intermedio (actual: ${funciones.etiqueta})`
+              }
+            >
+              Finanzas
+              {!funciones.finanzas ? (
+                <span className={styles.lockTag}>Plan</span>
+              ) : null}
+            </button>
+          </>
+        )}
 
         <button
           type="button"

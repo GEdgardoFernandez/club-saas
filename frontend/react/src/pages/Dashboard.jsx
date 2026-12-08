@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import Navbar from '../components/navBar/navBar';
 import ModalCobrarCuota from '../components/ModalCobrarCuota/ModalCobrarCuota';
 import PanelUsuario from '../components/panelUsuario/panelUsuario';
@@ -45,6 +46,7 @@ function resolverPermisosDashboard(club = {}, planProp = null) {
     null;
 
   let ingresosEnVivo = codigo === 'INTERMEDIO' || codigo === 'AVANZADO';
+  let finanzas = codigo === 'INTERMEDIO' || codigo === 'AVANZADO';
   let cobroCuotas = true;
 
   if (Array.isArray(custom)) {
@@ -52,12 +54,18 @@ function resolverPermisosDashboard(club = {}, planProp = null) {
     if (set.has('ingresos_vivo') || set.has('control_acceso')) {
       ingresosEnVivo = true;
     }
+    if (set.has('finanzas') || set.has('cobros')) {
+      finanzas = true;
+    }
     if (set.has('cobro_cuotas') || set.has('cuotas')) {
       cobroCuotas = true;
     }
   } else if (custom && typeof custom === 'object') {
     if (custom.ingresosVivo !== undefined || custom.ingresos_vivo !== undefined) {
       ingresosEnVivo = Boolean(custom.ingresosVivo ?? custom.ingresos_vivo);
+    }
+    if (custom.finanzas !== undefined || custom.cobros !== undefined) {
+      finanzas = Boolean(custom.finanzas ?? custom.cobros);
     }
     if (custom.cobroCuotas !== undefined || custom.cobro_cuotas !== undefined) {
       cobroCuotas = Boolean(custom.cobroCuotas ?? custom.cobro_cuotas);
@@ -68,8 +76,16 @@ function resolverPermisosDashboard(club = {}, planProp = null) {
     codigo,
     etiqueta: etiquetas[codigo] || 'Plan Avanzado',
     ingresosEnVivo,
+    finanzas,
     cobroCuotas,
   };
+}
+
+function formatearMoneda(valor) {
+  return `$${Number(valor || 0).toLocaleString('es-AR', {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  })}`;
 }
 
 export default function Dashboard({
@@ -77,6 +93,7 @@ export default function Dashboard({
   plan: planProp = null,
   onSolicitarUpgrade,
 }) {
+  const navigate = useNavigate();
   const [modalCobrarAbierto, setModalCobrarAbierto] = useState(false);
   const [metricas, setMetricas] = useState(null);
   const [ingresos, setIngresos] = useState([]);
@@ -162,28 +179,46 @@ export default function Dashboard({
     '--dash-accent': colorAcento,
   };
 
+  const cantidadDeudores =
+    metricas != null
+      ? metricas.cantidad_socios_con_deuda ??
+        (metricas.suspendidos ?? 0) + (metricas.denegados ?? 0)
+      : null;
+
+  const montoAdeudado = Number(metricas?.monto_total_adeudado ?? 0);
+  const recaudadoMes = Number(metricas?.total_cobrado_mes ?? 0);
+
   const tarjetasMetricas = [
     {
       label: 'Total socios',
       value: metricas?.total_socios ?? '—',
+      sub: metricas != null ? `${metricas?.habilitados ?? 0} al día` : null,
       accent: colorPrimario,
     },
     {
-      label: 'Al día',
-      value: metricas?.habilitados ?? '—',
-      accent: '#16a34a',
+      label: 'Socios con deuda',
+      value: cantidadDeudores ?? '—',
+      sub:
+        metricas != null
+          ? `Adeudado: ${formatearMoneda(montoAdeudado)}`
+          : null,
+      accent: '#dc2626',
+      onClick: permiso.finanzas ? () => navigate('/finanzas') : undefined,
     },
     {
-      label: 'Con deuda',
-      value:
+      label: 'Recaudado en el mes',
+      value: metricas != null ? formatearMoneda(recaudadoMes) : '—',
+      sub:
         metricas != null
-          ? (metricas?.suspendidos ?? 0) + (metricas?.denegados ?? 0)
-          : '—',
-      accent: '#dc2626',
+          ? `Neto: ${formatearMoneda(metricas?.balance_neto_mes ?? recaudadoMes)}`
+          : null,
+      accent: '#16a34a',
+      onClick: permiso.finanzas ? () => navigate('/finanzas') : undefined,
     },
     {
       label: 'Ingresos hoy',
       value: permiso.ingresosEnVivo ? ingresos.length : '—',
+      sub: permiso.ingresosEnVivo ? 'Accesos registrados' : 'Plan Intermedio+',
       accent: colorAcento,
     },
   ];
@@ -218,11 +253,29 @@ export default function Dashboard({
 
       <div className={styles.metricsGrid}>
         {tarjetasMetricas.map((m, i) => (
-          <div key={i} className={styles.metricCard}>
+          <div
+            key={i}
+            className={styles.metricCard}
+            onClick={m.onClick}
+            style={m.onClick ? { cursor: 'pointer' } : undefined}
+            title={m.onClick ? 'Ver detalle en Finanzas' : undefined}
+          >
             <div className={styles.metricLabel}>{m.label}</div>
             <div className={styles.metricValue} style={{ color: m.accent }}>
               {m.value}
             </div>
+            {m.sub && (
+              <div
+                style={{
+                  fontSize: '0.78rem',
+                  color: '#64748b',
+                  marginTop: '4px',
+                  fontWeight: 600,
+                }}
+              >
+                {m.sub}
+              </div>
+            )}
           </div>
         ))}
       </div>
