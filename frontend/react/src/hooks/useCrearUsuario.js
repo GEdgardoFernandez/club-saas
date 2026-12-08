@@ -1,18 +1,9 @@
 import { useState, useEffect, useMemo } from 'react';
+import { apiFetch } from '../services/api';
+import { obtenerPermisosPlan } from '../config/planes';
 
-function normalizarPlan(planRaw) {
-  const clave = String(planRaw || 'BASICO')
-    .trim()
-    .toUpperCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '');
-
-  if (['BASIC', 'BASICO', 'INICIAL', 'STARTER'].includes(clave)) return 'BASICO';
-  if (['INTERMEDIO', 'MEDIO', 'PRO', 'PLUS'].includes(clave)) return 'INTERMEDIO';
-  return 'AVANZADO';
-}
-
-function obtenerRolDesdeToken(token) {
+function obtenerRolDesdeToken() {
+  const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
   if (!token) return 'recepcionista';
   try {
     const base64Url = token.split('.')[1];
@@ -30,6 +21,7 @@ export const useCrearUsuario = (
   isOpen,
   { club = null, plan = null, usuarioAEditar = null } = {}
 ) => {
+  const permisos = useMemo(() => obtenerPermisosPlan(club, plan), [club, plan]);
   const obtenerFechaHoy = () => new Date().toISOString().split('T')[0];
   const esEdicion = Boolean(usuarioAEditar?.id);
 
@@ -62,14 +54,11 @@ export const useCrearUsuario = (
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
-  const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
-  const rolUsuario = obtenerRolDesdeToken(token);
+  const rolUsuario = obtenerRolDesdeToken();
   const esAdmin =
     rolUsuario === 'admin' ||
     rolUsuario === 'administrador' ||
     rolUsuario === 'superadmin';
-  const planActivo = normalizarPlan(plan || club?.plan || 'BASICO');
-  const permitidoPorPlan = planActivo === 'INTERMEDIO' || planActivo === 'AVANZADO';
 
   useEffect(() => {
     if (isOpen) {
@@ -96,7 +85,7 @@ export const useCrearUsuario = (
       return { exito: false, mensaje: msg };
     }
 
-    if (!permitidoPorPlan) {
+    if (!permisos.gestionUsuarios) {
       const msg = 'La gestión de personal requiere Plan Intermedio o superior.';
       setError(msg);
       return { exito: false, mensaje: msg };
@@ -116,9 +105,6 @@ export const useCrearUsuario = (
 
     setLoading(true);
     try {
-      const apiUrl =
-        club?.apiUrl || club?.api_url || import.meta.env.VITE_API_URL || 'http://localhost:5000';
-
       const payload = {
         nombre: formData.nombre.trim(),
         email: formData.email.trim().toLowerCase(),
@@ -129,27 +115,13 @@ export const useCrearUsuario = (
         ...(club?.id ? { club_id: club.id } : {}),
       };
 
-      const url = esEdicion
-        ? `${apiUrl}/usuarios/${usuarioAEditar.id}`
-        : `${apiUrl}/usuarios`;
+      const endpoint = esEdicion ? `/usuarios/${usuarioAEditar.id}` : '/usuarios';
 
-      const response = await fetch(url, {
+      const data = await apiFetch(endpoint, {
         method: esEdicion ? 'PUT' : 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify(payload),
+        club,
+        body: payload,
       });
-
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        throw new Error(
-          data.error ||
-            data.mensaje ||
-            (esEdicion ? 'Error al actualizar el usuario.' : 'Error al crear el usuario.')
-        );
-      }
 
       if (typeof onUsuarioGuardado === 'function') {
         onUsuarioGuardado(data.usuario || data);
@@ -173,8 +145,9 @@ export const useCrearUsuario = (
     error,
     esAdmin,
     esEdicion,
-    permitidoPorPlan,
-    planActivo,
+    permisos,
+    permitidoPorPlan: permisos.gestionUsuarios,
+    planActivo: permisos.codigo,
     handleChange,
     handleSubmit,
   };

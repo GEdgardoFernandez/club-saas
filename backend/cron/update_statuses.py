@@ -1,82 +1,128 @@
 # ──────────────────────────────────────────────
-# Script Cron - Ejecución Diaria Automatizada
-# Sincroniza estados dinámicos y dispara mails
+# backend/cron/update_statuses.py
+# Tareas diarias/mensuales Multi-Tenant:
+# 1. Suspensión de clubes SaaS con membresía vencida
+# 2. Generación idempotente de cuotas mensuales (Socio / Gimnasio)
+# 3. Actualización de estados de socios morosos por club
 # ──────────────────────────────────────────────
 
-import sys
-import os
 from datetime import date
-
-# Agregamos el directorio raíz del backend al PATH de Python 
-# para poder hacer las importaciones locales sin errores de módulo
-sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
-
-# Importamos la app de Flask para heredar la conexión y el contexto de la BD
-from app import app  
+from decimal import Decimal
 from config.database import db
-from models.socio import Socio
-from services.socio_service import calcular_estado_dinamico
-from utils.email_sender import enviar_aviso_vencimiento, enviar_alerta_suspension_mora
+from models.club import Club
+from models.socio import Socio, expirar_socios_vencidos
+from models.disciplina import Disciplina
+from models.cuota import Cuota, TipoCuota, EstadoCuota
 
-def ejecutar_cron_diario():
-    print(f"[{date.today()}] 🚀 Iniciando proceso de auditoría de socios...")
-    
-    # Abrimos el bloque de contexto de Flask para poder usar db.session
-    with app.app_context():
-        try:
-            # Traemos únicamente a los socios que tienen una fecha de vencimiento asignada
-            socios = db.session.query(Socio).filter(Socio.fecha_vencimiento != None).all()
-            
-            contador_estados_cambiados = 0
-            avisos_vencimiento_enviados = 0
-            alertas_mora_enviadas = 0
-            
-            for socio in socios:
-                # 1. Evaluación y actualización del estado dinámico en la BD
-                estado_calculado = calcular_estado_dinamico(socio.fecha_vencimiento)
-                estado_anterior = socio.estado
-                
-                if estado_calculado != estado_anterior:
-                    socio.estado = estado_calculado
-                    contador_estados_cambiados += 1
-                
-                # 2. Control de alertas automáticas (Evitamos SPAM calculando el día EXACTO)
-                hoy = date.today()
-                dias_atraso = (hoy - socio.fecha_vencimiento).days
-                
-                # Regla de Negocio A: Aviso preventivo 7 días corridos antes del vencimiento
-                # (Si falta una semana exacta para que venza, dias_atraso será -7)
-                if dias_atraso == -7:
-                    print(f"-> Enviando aviso preventivo a: {socio.nombre}")
-                    enviar_aviso_vencimiento(
-                        mail_socio=socio.mail,
-                        nombre_socio=socio.nombre,
-                        fecha_vencimiento=str(socio.fecha_vencimiento)
-                    )
-                    avisos_vencimiento_enviados += 1
-                
-                # Regla de Negocio B: Alerta de suspensión por Mora Severa (Exactamente al día 7 de atraso)
-                # Al cumplirse el día 7, su estado pasa a DENEGADO y se le avisa la restricción de molinetes
-                elif dias_atraso == 7:
-                    print(f"-> Enviando alerta de suspensión por mora a: {socio.nombre}")
-                    enviar_alerta_suspension_mora(
-                        mail_socio=socio.mail,
-                        nombre_socio=socio.nombre,
-                        dias_atraso=dias_atraso
-                    )
-                    alertas_mora_enviadas += 1
-            
-            # Impactamos todos los cambios de estados consolidados en Supabase
-            db.session.commit()
-            
-            print(f"[{date.today()}] ✅ Proceso finalizado con éxito.")
-            print(f"   - Estados actualizados en BD: {contador_estados_cambiados}")
-            print(f"   - Correos de aviso de vencimiento: {avisos_vencimiento_enviados}")
-            print(f"   - Correos de suspensión por mora: {alertas_mora_enviadas}\n")
-            
-        except Exception as e:
-            db.session.rollback()
-            print(f"[{date.today()}] ❌ ERROR CRÍTICO EN EL CRON: {str(e)}", file=sys.stderr)
 
-if __name__ == "__main__":
-    ejecutar_cron_diario()
+def _calcular_vencimiento_mes(hoy: date, disciplina_nombre: str | None, plan_saas: str) -> date:
+    texto = (disciplina_nombre or "").lower()
+    es_voley = plan_saas != "BASICO" and ("voley" in texto or "vóley" in texto)
+    dia = 10 if es_voley else 15
+    return date(hoy.year, hoy.month, dia)
+
+
+def generar_cuotas_mensuales_club(club: Club, hoy: date | None = None) -> int:
+    """
+    Genera de forma idempotente las cuotas ADEUDADO del mes actual para todos
+    los socios activos REGULARES del club que posean disciplina con arancel > 0.
+    """
+    hoy = hoy or date.today()
+    mes_actual = hoy.strftime("%Y-%m")
+    plan_saas = (getattr(club, "plan_saas", "BASICO") or "BASICO").upper()
+
+    socios_activos = Socio.query.filter(
+        Socio.club_id == club.id,
+        Socio.activo.is_(True),
+        Socio.tipo_socio == "REGULAR",
+        Socio.disciplina_id.isnot(None),
+    ).all()
+
+    if not socios_activos:
+        return 0
+
+    # Precarga disciplinas del club en memoria para evitar consultas N+1
+    disciplinas_map = {
+        d.id: d
+        for d in Disciplina.query.filter_by(club_id=club.id, activo=True).all()
+    }
+
+    # Precarga IDs de socios que ya tienen cuota generada este mes
+    socios_con_cuota_mes = {
+        row[0]
+        for row in db.session.query(Cuota.socio_id)
+        .filter(
+            Cuota.club_id == club.id,
+            Cuota.mes == mes_actual,
+        )
+        .all()
+    }
+
+    creadas = 0
+    for socio in socios_activos:
+        if socio.id in socios_con_cuota_mes:
+            continue
+
+        disciplina = disciplinas_map.get(socio.disciplina_id)
+        if not disciplina or Decimal(str(disciplina.monto or 0)) <= Decimal("0"):
+            continue
+
+        es_gimnasio = (
+            bool(disciplina.plan)
+            or bool(socio.plan_gimnasio)
+            or "gimnasio" in (disciplina.nombre or "").lower()
+            or "gym" in (disciplina.nombre or "").lower()
+        )
+        tipo_cuota = (
+            TipoCuota.MEMBRESIA_GIMNASIO if es_gimnasio else TipoCuota.MENSUAL_SOCIO
+        )
+        fecha_venc = _calcular_vencimiento_mes(hoy, disciplina.nombre, plan_saas)
+
+        nueva_cuota = Cuota(
+            club_id=club.id,
+            socio_id=socio.id,
+            tipo_cuota=tipo_cuota,
+            monto=disciplina.monto,
+            estado=EstadoCuota.ADEUDADO,
+            fecha_vencimiento=fecha_venc,
+            mes=mes_actual,
+        )
+        db.session.add(nueva_cuota)
+        creadas += 1
+
+    if creadas:
+        db.session.commit()
+
+    return creadas
+
+
+def ejecutar_actualizacion_diaria() -> dict:
+    """
+    Ejecuta el mantenimiento diario completo sobre todos los clubes del SaaS.
+    """
+    hoy = date.today()
+    resumen = {
+        "fecha": str(hoy),
+        "clubes_suspendidos": 0,
+        "cuotas_generadas": 0,
+        "socios_expirados": 0,
+    }
+
+    clubes = Club.query.filter_by(activo=True).all()
+    for club in clubes:
+        # 1. Verificar vencimiento de membresía SaaS del club
+        venc_club = getattr(club, "vencimiento_membresia", None)
+        if venc_club and venc_club < hoy:
+            if getattr(club, "estado_suscripcion", None) != "SUSPENDIDO":
+                club.estado_suscripcion = "SUSPENDIDO"
+                db.session.commit()
+                resumen["clubes_suspendidos"] += 1
+            continue
+
+        # 2. Generar cuotas mensuales pendientes de forma idempotente
+        resumen["cuotas_generadas"] += generar_cuotas_mensuales_club(club, hoy=hoy)
+
+        # 3. Expirar socios fuera del período de gracia
+        resumen["socios_expirados"] += expirar_socios_vencidos(club.id)
+
+    return resumen

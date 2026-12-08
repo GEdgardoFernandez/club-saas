@@ -1,4 +1,22 @@
 import { useState, useEffect, useMemo } from 'react';
+import { apiFetch } from '../services/api';
+import { obtenerPermisosPlan } from '../config/planes';
+
+function obtenerRolDesdeToken() {
+  const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
+  if (!token) return { rolUsuario: 'recepcionista', nombreUsuario: '' };
+  try {
+    const base64Url = token.split('.')[1];
+    const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+    const payload = JSON.parse(window.atob(base64));
+    return {
+      rolUsuario: payload.role ? String(payload.role).toLowerCase().trim() : 'recepcionista',
+      nombreUsuario: payload.sub ? String(payload.sub).toLowerCase().trim() : '',
+    };
+  } catch {
+    return { rolUsuario: 'recepcionista', nombreUsuario: '' };
+  }
+}
 
 export default function useModalNuevoSocio(
   onSocioCreado,
@@ -6,51 +24,27 @@ export default function useModalNuevoSocio(
   isOpen,
   { club = null, plan = null } = {}
 ) {
-  const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
-  let rolUsuario = 'recepcionista';
-  let nombreUsuario = '';
-
-  if (token) {
-    try {
-      const base64Url = token.split('.')[1];
-      const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
-      const payload = JSON.parse(window.atob(base64));
-      rolUsuario = payload.role ? String(payload.role).toLowerCase().trim() : 'recepcionista';
-      nombreUsuario = payload.sub ? String(payload.sub).toLowerCase().trim() : '';
-    } catch (err) {
-      console.error('Error decodificando el token en el Hook:', err);
-    }
-  }
+  const permisos = useMemo(() => obtenerPermisosPlan(club, plan), [club, plan]);
+  const { rolUsuario, nombreUsuario } = obtenerRolDesdeToken();
 
   const esAdmin =
     rolUsuario === 'admin' ||
     rolUsuario === 'administrador' ||
+    rolUsuario === 'superadmin' ||
     nombreUsuario === 'administrador';
-
-  const apiUrl =
-    club?.apiUrl || club?.api_url || import.meta.env.VITE_API_URL || 'http://localhost:5000';
-  const planActivo = String(plan || club?.plan || 'BASICO').toUpperCase();
-  const permiteDisciplinas = planActivo !== 'BASICO';
 
   const [listaDisciplinas, setListaDisciplinas] = useState([]);
   const [cargandoDisciplinas, setCargandoDisciplinas] = useState(false);
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    if (!isOpen || !permiteDisciplinas) return;
+    if (!isOpen || !permisos.multidisciplina) return;
     let cancelado = false;
 
     const cargarDisciplinas = async () => {
       setCargandoDisciplinas(true);
       try {
-        const params = club?.slug ? `?club=${encodeURIComponent(club.slug)}` : '';
-        const response = await fetch(`${apiUrl}/disciplinas${params}`, {
-          headers: {
-            Authorization: `Bearer ${localStorage.getItem('token') || ''}`,
-          },
-        });
-        if (!response.ok) throw new Error('Error al traer disciplinas');
-        const data = await response.json().catch(() => []);
+        const data = await apiFetch('/disciplinas', { club });
         if (!cancelado) {
           setListaDisciplinas(Array.isArray(data) ? data : data?.disciplinas || []);
         }
@@ -67,7 +61,7 @@ export default function useModalNuevoSocio(
     return () => {
       cancelado = true;
     };
-  }, [isOpen, apiUrl, club?.slug, permiteDisciplinas]);
+  }, [isOpen, club, permisos.multidisciplina]);
 
   const estadoInicial = useMemo(
     () => ({
@@ -98,7 +92,6 @@ export default function useModalNuevoSocio(
     }
   }, [isOpen, estadoInicial]);
 
-  // Nombres únicos de disciplinas/actividades cargadas en el club (ej. Vóley, Gimnasio, Newcom, Básquet, etc.)
   const nombresDisciplinas = useMemo(() => {
     const unicos = new Set();
     listaDisciplinas.forEach((d) => {
@@ -107,7 +100,6 @@ export default function useModalNuevoSocio(
     return Array.from(unicos);
   }, [listaDisciplinas]);
 
-  // Registros correspondientes a la disciplina seleccionada
   const registrosDeDisciplina = useMemo(() => {
     if (!formData.disciplina) return [];
     const buscado = formData.disciplina.trim().toLowerCase();
@@ -116,7 +108,6 @@ export default function useModalNuevoSocio(
     );
   }, [listaDisciplinas, formData.disciplina]);
 
-  // Ramas disponibles para esa disciplina (vacío si la disciplina no usa ramas, como Gimnasio)
   const ramasDisponibles = useMemo(() => {
     const ramas = new Set();
     registrosDeDisciplina.forEach((d) => {
@@ -127,7 +118,6 @@ export default function useModalNuevoSocio(
     return Array.from(ramas);
   }, [registrosDeDisciplina]);
 
-  // Opciones finales (categorías o planes de gimnasio) filtradas por rama si corresponde
   const opcionesFiltradas = useMemo(() => {
     if (ramasDisponibles.length > 0) {
       if (!formData.rama) return [];
@@ -168,7 +158,6 @@ export default function useModalNuevoSocio(
           new Set(registros.map((d) => (d.rama || '').trim()).filter(Boolean))
         );
         nuevoEstado.rama = ramas.length === 1 ? ramas[0] : '';
-        // Si solo existe una opción sin ramas, la autoselecciona
         if (ramas.length === 0 && registros.length === 1) {
           nuevoEstado.disciplina_id = registros[0].id;
         } else {
@@ -185,7 +174,7 @@ export default function useModalNuevoSocio(
   };
 
   const setFotoWebcam = (base64Data) => {
-    if (!permiteDisciplinas) return;
+    if (!permisos.fotoCarnet) return;
     setFormData((prev) => ({
       ...prev,
       foto_url: base64Data,
@@ -196,7 +185,7 @@ export default function useModalNuevoSocio(
     e.preventDefault();
     setError(null);
 
-    if (permiteDisciplinas && !formData.disciplina_id) {
+    if (permisos.multidisciplina && !formData.disciplina_id) {
       const msg = 'Seleccioná una actividad y categoría o plan válido.';
       setError(msg);
       return { exito: false, mensaje: msg };
@@ -208,7 +197,7 @@ export default function useModalNuevoSocio(
         ...formData,
         ...(club?.slug ? { club: club.slug } : {}),
         ...(club?.id ? { club_id: club.id } : {}),
-        ...(permiteDisciplinas
+        ...(permisos.multidisciplina
           ? {
               categoria: disciplinaSeleccionadaObj?.categoria || null,
               plan_gimnasio: disciplinaSeleccionadaObj?.plan || null,
@@ -219,25 +208,18 @@ export default function useModalNuevoSocio(
               rama: null,
               categoria: null,
               plan_gimnasio: null,
-              foto_url: '',
-              apto_medico: false,
-              apto_comportamiento: false,
             }),
+        ...(permisos.fotoCarnet ? {} : { foto_url: '' }),
+        ...(permisos.controlAptos
+          ? {}
+          : { apto_medico: false, apto_comportamiento: false }),
       };
 
-      const response = await fetch(`${apiUrl}/socios`, {
+      const data = await apiFetch('/socios', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${localStorage.getItem('token') || ''}`,
-        },
-        body: JSON.stringify(payload),
+        club,
+        body: payload,
       });
-
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        throw new Error(data.error || data.mensaje || 'Error al registrar el socio');
-      }
 
       setFormData(estadoInicial);
       if (typeof onSocioCreado === 'function') {
@@ -265,6 +247,7 @@ export default function useModalNuevoSocio(
     cargandoDisciplinas,
     error,
     esAdmin,
+    permisos,
     nombresDisciplinas,
     ramasDisponibles,
     opcionesFiltradas,

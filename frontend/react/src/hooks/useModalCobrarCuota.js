@@ -1,14 +1,15 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
+import { apiFetch } from '../services/api';
+import { obtenerPermisosPlan } from '../config/planes';
 
-function calcularFechaVencimientoDefault(nombreDisciplina, plan = 'BASICO') {
+function calcularFechaVencimientoDefault(nombreDisciplina, planCodigo = 'BASICO') {
   const hoy = new Date();
-  const planClave = String(plan || 'BASICO').toUpperCase();
   const textoNormalizado = (nombreDisciplina || '')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase();
 
-  const esVoley = planClave !== 'BASICO' && textoNormalizado.includes('voley');
+  const esVoley = planCodigo !== 'BASICO' && textoNormalizado.includes('voley');
   const diaVencimiento = esVoley ? 10 : 15;
 
   const fecha = new Date(hoy.getFullYear(), hoy.getMonth() + 1, diaVencimiento);
@@ -19,6 +20,8 @@ export default function useModalCobrarCuota(
   onPagoRegistrado,
   { club = null, plan = null } = {}
 ) {
+  const permisos = useMemo(() => obtenerPermisosPlan(club, plan), [club, plan]);
+
   const [dni, setDni] = useState('');
   const [socio, setSocio] = useState(null);
   const [buscando, setBuscando] = useState(false);
@@ -28,15 +31,12 @@ export default function useModalCobrarCuota(
 
   const hoy = new Date();
   const fechaHoy = hoy.toISOString().split('T')[0];
-  const planActivo = String(plan || club?.plan || 'BASICO').toUpperCase();
-  const apiUrl =
-    club?.apiUrl || club?.api_url || import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
   const [formPago, setFormPago] = useState({
     monto: '',
-    medio_pago: 'EFECTIVO',
+    medio_pago: permisos.mediosPago[0] || 'EFECTIVO',
     fecha_pago: fechaHoy,
-    fecha_vencimiento: calcularFechaVencimientoDefault(null, planActivo),
+    fecha_vencimiento: calcularFechaVencimientoDefault(null, permisos.codigo),
   });
 
   const buscarSocio = async () => {
@@ -49,26 +49,14 @@ export default function useModalCobrarCuota(
     setSocio(null);
 
     try {
-      const headers = {
-        Authorization: `Bearer ${localStorage.getItem('token') || ''}`,
-      };
-      const params = club?.slug ? `?club=${encodeURIComponent(club.slug)}` : '';
-
-      const res = await fetch(`${apiUrl}/socios/buscar/${dniLimpio}${params}`, {
-        headers,
+      const data = await apiFetch(`/socios/buscar/${encodeURIComponent(dniLimpio)}`, {
+        club,
       });
-      const data = await res.json().catch(() => ({}));
-
-      if (!res.ok) {
-        setErrorBusqueda(data.error || 'Socio no encontrado');
-        return;
-      }
 
       let socioEncontrado = Array.isArray(data) ? data[0] : data?.socio || data;
 
       if (!socioEncontrado?.id) {
-        const resSocios = await fetch(`${apiUrl}/socios/${params}`, { headers });
-        const listaSocios = await resSocios.json().catch(() => []);
+        const listaSocios = await apiFetch('/socios', { club });
         const arreglo = Array.isArray(listaSocios)
           ? listaSocios
           : listaSocios?.socios || [];
@@ -88,13 +76,16 @@ export default function useModalCobrarCuota(
           socioEncontrado.monto_sugerido !== undefined
             ? String(socioEncontrado.monto_sugerido)
             : prev.monto,
+        medio_pago: permisos.mediosPago.includes(prev.medio_pago)
+          ? prev.medio_pago
+          : permisos.mediosPago[0] || 'EFECTIVO',
         fecha_vencimiento: calcularFechaVencimientoDefault(
           socioEncontrado.disciplina,
-          planActivo
+          permisos.codigo
         ),
       }));
-    } catch {
-      setErrorBusqueda('Error al conectar con el servidor');
+    } catch (err) {
+      setErrorBusqueda(err?.message || 'Socio no encontrado');
     } finally {
       setBuscando(false);
     }
@@ -121,29 +112,25 @@ export default function useModalCobrarCuota(
       return { exito: false, mensaje: msg };
     }
 
+    const medioFinal = permisos.mediosPago.includes(formPago.medio_pago)
+      ? formPago.medio_pago
+      : permisos.mediosPago[0] || 'EFECTIVO';
+
     setEnviando(true);
     try {
-      const res = await fetch(`${apiUrl}/pagos`, {
+      const data = await apiFetch('/pagos', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${localStorage.getItem('token') || ''}`,
-        },
-        body: JSON.stringify({
+        club,
+        body: {
           socio_id: socio.id,
           monto: montoNumerico,
-          medio_pago: formPago.medio_pago,
+          medio_pago: medioFinal,
           fecha_pago: formPago.fecha_pago,
           fecha_vencimiento: formPago.fecha_vencimiento,
           mes: calcularMesCuota(formPago.fecha_pago),
           ...(club?.slug ? { club: club.slug } : {}),
-        }),
+        },
       });
-
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error(data.error || 'Error al registrar el pago');
-      }
 
       if (typeof onPagoRegistrado === 'function') {
         onPagoRegistrado(data.socio || data);
@@ -166,9 +153,9 @@ export default function useModalCobrarCuota(
     setErrorPago(null);
     setFormPago({
       monto: '',
-      medio_pago: 'EFECTIVO',
+      medio_pago: permisos.mediosPago[0] || 'EFECTIVO',
       fecha_pago: fechaHoy,
-      fecha_vencimiento: calcularFechaVencimientoDefault(null, planActivo),
+      fecha_vencimiento: calcularFechaVencimientoDefault(null, permisos.codigo),
     });
   };
 
@@ -180,6 +167,7 @@ export default function useModalCobrarCuota(
     errorBusqueda,
     errorPago,
     formPago,
+    permisos,
     handleChangePago,
     buscarSocio,
     handleCobrar,

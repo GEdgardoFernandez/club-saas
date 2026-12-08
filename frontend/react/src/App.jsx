@@ -1,6 +1,7 @@
-import { useEffect, useCallback, useMemo } from 'react';
+import { useEffect, useCallback, useMemo, useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { useAuthStore } from './store/useAuthStore';
+import { obtenerPermisosPlan } from './config/planes';
 import Login from './pages/login/login';
 import Dashboard from './pages/Dashboard';
 import Socios from './pages/socios/socios';
@@ -31,8 +32,17 @@ function esSuperAdminActual(usuario) {
 
 export default function App() {
   const { estaAutenticado, usuario, club, plan } = useAuthStore();
+  const [alertaUpgrade, setAlertaUpgrade] = useState(null);
 
-  const esSuperAdmin = useMemo(() => esSuperAdminActual(usuario), [usuario, estaAutenticado]);
+  const esSuperAdmin = useMemo(
+    () => esSuperAdminActual(usuario),
+    [usuario, estaAutenticado]
+  );
+
+  const permisosActuales = useMemo(
+    () => obtenerPermisosPlan(club, plan),
+    [club, plan]
+  );
 
   useEffect(() => {
     const root = document.documentElement;
@@ -51,13 +61,48 @@ export default function App() {
     }
   }, [club, esSuperAdmin]);
 
-  const handleSolicitarUpgrade = useCallback((planActual, modulo) => {
-    window.dispatchEvent(
-      new CustomEvent('plan:solicitar-upgrade', {
-        detail: { planActual, modulo, club },
-      })
-    );
-  }, [club]);
+  // Escucha global de límites de plan (tanto desde el backend vía apiFetch como desde la UI)
+  useEffect(() => {
+    const onPlanLimitApi = (e) => {
+      const detail = e?.detail || {};
+      setAlertaUpgrade({
+        titulo: 'Límite de plan alcanzado',
+        mensaje:
+          detail.mensaje ||
+          `Tu institución está en ${permisosActuales.etiqueta}. Mejorá el plan para habilitar esta función.`,
+        planActual: permisosActuales.etiqueta,
+      });
+    };
+
+    const onSolicitarUpgradeUI = (e) => {
+      const detail = e?.detail || {};
+      const moduloTxt = detail.modulo ? ` (${detail.modulo})` : '';
+      setAlertaUpgrade({
+        titulo: 'Actualización de Plan SaaS',
+        mensaje: `Esta funcionalidad${moduloTxt} requiere un plan superior al ${permisosActuales.etiqueta}.`,
+        planActual: permisosActuales.etiqueta,
+      });
+    };
+
+    window.addEventListener('saas:plan-limit', onPlanLimitApi);
+    window.addEventListener('plan:solicitar-upgrade', onSolicitarUpgradeUI);
+
+    return () => {
+      window.removeEventListener('saas:plan-limit', onPlanLimitApi);
+      window.removeEventListener('plan:solicitar-upgrade', onSolicitarUpgradeUI);
+    };
+  }, [permisosActuales.etiqueta]);
+
+  const handleSolicitarUpgrade = useCallback(
+    (planActual, modulo) => {
+      window.dispatchEvent(
+        new CustomEvent('plan:solicitar-upgrade', {
+          detail: { planActual, modulo, club },
+        })
+      );
+    },
+    [club]
+  );
 
   const rutaPorDefecto = !estaAutenticado
     ? '/login'
@@ -67,6 +112,93 @@ export default function App() {
 
   return (
     <BrowserRouter>
+      {/* Modal global de notificación / solicitud de upgrade de plan */}
+      {alertaUpgrade && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(15, 23, 42, 0.65)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 9999,
+            padding: '1rem',
+          }}
+          onClick={() => setAlertaUpgrade(null)}
+        >
+          <div
+            style={{
+              background: '#ffffff',
+              borderRadius: '14px',
+              maxWidth: '440px',
+              width: '100%',
+              padding: '1.5rem',
+              boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.2)',
+              borderTop: '4px solid var(--club-accent, #0284c7)',
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <span
+              style={{
+                display: 'inline-block',
+                fontSize: '0.75rem',
+                fontWeight: 700,
+                textTransform: 'uppercase',
+                padding: '0.2rem 0.6rem',
+                borderRadius: '999px',
+                background: '#e0f2fe',
+                color: '#0369a1',
+                marginBottom: '0.6rem',
+              }}
+            >
+              {alertaUpgrade.planActual}
+            </span>
+            <h3 style={{ margin: '0 0 0.5rem', color: '#0f172a', fontSize: '1.15rem' }}>
+              {alertaUpgrade.titulo}
+            </h3>
+            <p style={{ margin: '0 0 1.25rem', color: '#475569', fontSize: '0.92rem', lineHeight: 1.5 }}>
+              {alertaUpgrade.mensaje}
+            </p>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.6rem' }}>
+              <button
+                type="button"
+                onClick={() => setAlertaUpgrade(null)}
+                style={{
+                  padding: '0.55rem 1rem',
+                  borderRadius: '8px',
+                  border: '1px solid #cbd5e1',
+                  background: '#ffffff',
+                  color: '#334155',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                Entendido
+              </button>
+              <a
+                href={`mailto:soporte@clubsaas.com?subject=${encodeURIComponent(
+                  `Solicitud Upgrade Plan - ${club?.nombre || 'Institución'}`
+                )}`}
+                style={{
+                  padding: '0.55rem 1rem',
+                  borderRadius: '8px',
+                  background: 'var(--club-primary, #0f172a)',
+                  color: '#ffffff',
+                  fontWeight: 600,
+                  textDecoration: 'none',
+                  fontSize: '0.9rem',
+                }}
+              >
+                Solicitar Upgrade
+              </a>
+            </div>
+          </div>
+        </div>
+      )}
+
       <Routes>
         {/* Rutas públicas */}
         <Route path="/login" element={<Login club={club} plan={plan} />} />
