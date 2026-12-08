@@ -172,6 +172,3 @@ El servidor adopta una arquitectura desacoplada y limpia:
 ## 🛠️ 5. Desarrolladores
 
 Guillermo Fernandez
----
-Lautaro Ordoñez
----
