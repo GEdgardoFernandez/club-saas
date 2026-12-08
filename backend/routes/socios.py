@@ -228,16 +228,23 @@ def registrar_socio():
 
         db.session.add(nuevo_socio)
         db.session.flush()
-
         if disciplina_db:
+            es_gimnasio = (
+                bool(disciplina_db.plan)
+                or "gimnasio" in (disciplina_db.nombre or "").lower()
+                or "gym" in (disciplina_db.nombre or "").lower()
+            )
+            tipo_cuota_inicial = (
+                TipoCuota.MEMBRESIA_GIMNASIO if es_gimnasio else TipoCuota.MENSUAL_SOCIO
+            )
             cuota_inicial = Cuota(
                 club_id=club_id,
                 socio_id=nuevo_socio.id,
-                tipo_cuota=TipoCuota.MENSUAL_SOCIO,
+                tipo_cuota=tipo_cuota_inicial,
                 monto=disciplina_db.monto,
                 estado=EstadoCuota.ADEUDADO,
                 fecha_vencimiento=vencimiento_inicial,
-                mes=ahora_utc.strftime("%B %Y")
+                mes=ahora_utc.strftime("%Y-%m")
             )
             db.session.add(cuota_inicial)
 
@@ -447,13 +454,34 @@ def eliminar_socio(socio_id):
 @socios_bp.route('/buscar/<dni>', methods=['GET'])
 @token_required
 def verificar_por_dni(dni):
-    """Busca un socio por DNI dentro del club autenticado."""
+    """Busca un socio por DNI dentro del club autenticado y adjunta su cuota pendiente o arancel."""
     try:
         club_id = g.current_user['club_id']
+        expirar_socios_vencidos(club_id)
+
         socio = Socio.query.filter_by(club_id=club_id, dni=str(dni).strip()).first()
         if not socio:
             return jsonify({"error": "Socio no encontrado en este club"}), 404
-        return jsonify(_serializar_socio(socio)), 200
+
+        cuota_pendiente = (
+            Cuota.query
+            .filter_by(club_id=club_id, socio_id=socio.id, estado=EstadoCuota.ADEUDADO)
+            .order_by(Cuota.fecha_vencimiento.asc())
+            .first()
+        )
+
+        monto_sugerido = None
+        if cuota_pendiente:
+            monto_sugerido = float(cuota_pendiente.monto)
+        elif socio.disciplina_id:
+            disc = Disciplina.query.filter_by(id=socio.disciplina_id, club_id=club_id).first()
+            if disc and disc.monto:
+                monto_sugerido = float(disc.monto)
+
+        payload = _serializar_socio(socio)
+        payload["monto_sugerido"] = monto_sugerido
+        payload["cuota_pendiente"] = cuota_pendiente.to_dict() if cuota_pendiente else None
+        return jsonify(payload), 200
 
     except Exception as e:
         db.session.rollback()

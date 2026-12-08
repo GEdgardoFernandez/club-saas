@@ -6,8 +6,9 @@
 
 from datetime import datetime, timedelta, timezone
 from flask import Blueprint, jsonify, request, g
-from sqlalchemy import func, case
+from sqlalchemy import func
 from config.database import db
+from models.club import Club
 from models.ingreso import Ingreso
 from models.socio import Socio
 from middlewares.auth_middleware import token_required
@@ -24,9 +25,19 @@ def get_ingresos_hoy():
     """
     try:
         club_id = g.current_user['club_id']
+        club = db.session.get(Club, club_id)
+        if not club or not club.activo:
+            return jsonify({"error": "Institución no encontrada o inactiva"}), 403
+
+        plan = (getattr(club, 'plan_saas', 'BASICO') or 'BASICO').upper()
+        if plan == 'BASICO':
+            return jsonify({
+                "error": "El monitor de ingresos en vivo requiere Plan Intermedio o Avanzado.",
+                "codigo": "PLAN_INSUFICIENTE"
+            }), 403
+
         hace_24_horas = datetime.now(timezone.utc) - timedelta(hours=24)
 
-        # Una sola consulta con JOIN: elimina el problema N+1 de consultar socio por socio
         registros = (
             db.session.query(Ingreso, Socio)
             .outerjoin(Socio, Ingreso.socio_id == Socio.id)
@@ -35,6 +46,7 @@ def get_ingresos_hoy():
                 Ingreso.fecha_hora >= hace_24_horas
             )
             .order_by(Ingreso.fecha_hora.desc())
+            .limit(200)
             .all()
         )
 

@@ -20,21 +20,18 @@ export const usePanelUsuario = ({ club = null, plan = null } = {}) => {
   const esAdmin =
     rolUsuario === 'admin' ||
     rolUsuario === 'administrador' ||
+    rolUsuario === 'superadmin' ||
     nombreUsuario.toLowerCase() === 'administrador';
 
-  const planActivo = String(plan || club?.plan || 'AVANZADO').toUpperCase();
+  const planActivo = String(plan || club?.plan || 'BASICO').toUpperCase();
   const apiUrl =
     club?.apiUrl || club?.api_url || import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
   const [vistaActiva, setVistaActiva] = useState('');
   const [menuAbierto, setMenuAbierto] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [errorPanel, setErrorPanel] = useState(null);
   const [listas, setListas] = useState({ usuarios: [], socios: [], finanzas: null });
-  const [nuevoUsuario, setNuevoUsuario] = useState({
-    username: '',
-    password: '',
-    role: 'recepcionista',
-  });
 
   useEffect(() => {
     if (!esAdmin) {
@@ -47,6 +44,7 @@ export const usePanelUsuario = ({ club = null, plan = null } = {}) => {
   const toggleMenu = () => setMenuAbierto((prev) => !prev);
 
   const cambiarVista = (vista) => {
+    setErrorPanel(null);
     setVistaActiva(vista);
     setMenuAbierto(false);
   };
@@ -54,6 +52,7 @@ export const usePanelUsuario = ({ club = null, plan = null } = {}) => {
   const cerrarSesion = () => {
     localStorage.removeItem('token');
     localStorage.removeItem('role');
+    localStorage.removeItem('club_activo');
     window.location.href = '/login';
   };
 
@@ -64,17 +63,20 @@ export const usePanelUsuario = ({ club = null, plan = null } = {}) => {
       if (tipo === 'usuarios' && planActivo === 'BASICO') return;
 
       setLoading(true);
+      setErrorPanel(null);
       try {
         const params = club?.slug ? `?club=${encodeURIComponent(club.slug)}` : '';
         const response = await fetch(`${apiUrl}/${tipo}${params}`, {
           headers: { Authorization: `Bearer ${token || ''}` },
         });
-        if (response.ok) {
-          const data = await response.json().catch(() => null);
-          setListas((prev) => ({ ...prev, [tipo]: data }));
+        const data = await response.json().catch(() => null);
+        if (!response.ok) {
+          throw new Error(data?.error || `Error al cargar ${tipo}`);
         }
+        setListas((prev) => ({ ...prev, [tipo]: data }));
       } catch (err) {
         console.error(`Error cargando ${tipo}:`, err);
+        setErrorPanel(err?.message || `Error cargando ${tipo}`);
       } finally {
         setLoading(false);
       }
@@ -88,41 +90,29 @@ export const usePanelUsuario = ({ club = null, plan = null } = {}) => {
     if (vistaActiva === 'finanzas') cargarDatosAdmin('finanzas');
   }, [vistaActiva, cargarDatosAdmin]);
 
-  const handleCrearUsuario = async (e) => {
-    e.preventDefault();
-    if (!nuevoUsuario.username || !nuevoUsuario.password) {
-      return { exito: false, mensaje: 'Completá usuario y contraseña.' };
-    }
-    if (planActivo === 'BASICO') {
-      return {
-        exito: false,
-        mensaje: 'La creación de personal requiere Plan Intermedio o superior.',
-      };
-    }
-
+  const toggleEstadoUsuario = async (usuario) => {
+    if (!usuario?.id) return { exito: false };
     setLoading(true);
+    setErrorPanel(null);
     try {
-      const response = await fetch(`${apiUrl}/usuarios`, {
-        method: 'POST',
+      const response = await fetch(`${apiUrl}/usuarios/${usuario.id}`, {
+        method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token || ''}`,
         },
-        body: JSON.stringify({
-          ...nuevoUsuario,
-          ...(club?.slug ? { club: club.slug } : {}),
-        }),
+        body: JSON.stringify({ activo: !usuario.activo }),
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
-        throw new Error(data.error || 'No se pudo crear el usuario');
+        throw new Error(data.error || 'No se pudo actualizar el estado del usuario');
       }
-
-      setNuevoUsuario({ username: '', password: '', role: 'recepcionista' });
       await cargarDatosAdmin('usuarios');
       return { exito: true, data };
     } catch (err) {
-      return { exito: false, mensaje: err?.message || 'Error al crear usuario' };
+      const msg = err?.message || 'Error al actualizar el usuario';
+      setErrorPanel(msg);
+      return { exito: false, mensaje: msg };
     } finally {
       setLoading(false);
     }
@@ -130,13 +120,13 @@ export const usePanelUsuario = ({ club = null, plan = null } = {}) => {
 
   const handleEliminar = async (tipo, id) => {
     if (tipo === 'socios' && planActivo !== 'AVANZADO') {
-      return {
-        exito: false,
-        mensaje: 'La eliminación definitiva de socios requiere Plan Avanzado.',
-      };
+      const msg = 'La baja de socios requiere Plan Avanzado.';
+      setErrorPanel(msg);
+      return { exito: false, mensaje: msg };
     }
 
     setLoading(true);
+    setErrorPanel(null);
     try {
       const response = await fetch(`${apiUrl}/${tipo}/${id}`, {
         method: 'DELETE',
@@ -150,7 +140,9 @@ export const usePanelUsuario = ({ club = null, plan = null } = {}) => {
       await cargarDatosAdmin(tipo);
       return { exito: true, data };
     } catch (err) {
-      return { exito: false, mensaje: err?.message || 'Error al eliminar registro' };
+      const msg = err?.message || 'Error al eliminar registro';
+      setErrorPanel(msg);
+      return { exito: false, mensaje: msg };
     } finally {
       setLoading(false);
     }
@@ -165,12 +157,11 @@ export const usePanelUsuario = ({ club = null, plan = null } = {}) => {
     toggleMenu,
     cambiarVista,
     loading,
+    errorPanel,
     listas,
     finanzas: listas.finanzas,
-    nuevoUsuario,
-    setNuevoUsuario,
     cerrarSesion,
-    handleCrearUsuario,
+    toggleEstadoUsuario,
     handleEliminar,
     cargarDatosAdmin,
   };

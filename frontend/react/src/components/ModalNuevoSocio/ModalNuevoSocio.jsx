@@ -25,7 +25,7 @@ const PERMISOS_ALTA_POR_PLAN = {
 };
 
 function normalizarClavePlan(planRaw) {
-  const clave = String(planRaw || 'AVANZADO')
+  const clave = String(planRaw || 'BASICO')
     .trim()
     .toUpperCase()
     .normalize('NFD')
@@ -38,9 +38,9 @@ function normalizarClavePlan(planRaw) {
 
 function resolverFuncionesAlta(club = {}, planProp = null) {
   const codigo = normalizarClavePlan(
-    planProp || club.plan || club.plan_nombre || club.tipo_plan || 'AVANZADO'
+    planProp || club.plan || club.plan_nombre || club.tipo_plan || 'BASICO'
   );
-  const base = PERMISOS_ALTA_POR_PLAN[codigo] || PERMISOS_ALTA_POR_PLAN.AVANZADO;
+  const base = PERMISOS_ALTA_POR_PLAN[codigo] || PERMISOS_ALTA_POR_PLAN.BASICO;
 
   const custom =
     club.funciones_plan ||
@@ -100,29 +100,28 @@ const ModalNuevoSocio = ({
   plan = null,
   onSolicitarUpgrade,
 }) => {
+  const funciones = useMemo(() => resolverFuncionesAlta(club, plan), [club, plan]);
+
   const {
     formData,
     loading,
+    cargandoDisciplinas,
+    error,
     esAdmin,
     handleChange,
     setFotoWebcam,
     handleSubmit,
-    opcionesGimnasio,
-    opcionesNewcom,
-    opcionesVoleyFiltradas,
-  } = useModalNuevoSocio(onSocioCreado, onClose, isOpen);
+    nombresDisciplinas,
+    ramasDisponibles,
+    opcionesFiltradas,
+    disciplinaSeleccionadaObj,
+  } = useModalNuevoSocio(onSocioCreado, onClose, isOpen, {
+    club,
+    plan: funciones.codigo,
+  });
 
   const webcamRef = useRef(null);
   const [camaraEncendida, setCamaraEncendida] = useState(false);
-
-  const funciones = useMemo(() => resolverFuncionesAlta(club, plan), [club, plan]);
-
-  useEffect(() => {
-    if (!isOpen || !club?.slug) return;
-    if (formData?.club !== club.slug) {
-      handleChange({ target: { name: 'club', value: club.slug } });
-    }
-  }, [isOpen, club?.slug, formData?.club, handleChange]);
 
   useEffect(() => {
     if (!isOpen || loading) return;
@@ -176,13 +175,7 @@ const ModalNuevoSocio = ({
     '--alta-accent': colorAcento,
   };
 
-  const voleyLista = Array.isArray(opcionesVoleyFiltradas) ? opcionesVoleyFiltradas : [];
-  const newcomLista = Array.isArray(opcionesNewcom) ? opcionesNewcom : [];
-  const gimnasioLista = Array.isArray(opcionesGimnasio) ? opcionesGimnasio : [];
-
-  const planGymSeleccionado = formData.disciplina_id
-    ? gimnasioLista.find((g) => Number(g.id) === parseInt(formData.disciplina_id, 10))
-    : null;
+  const esGimnasio = (formData.disciplina || '').toLowerCase().includes('gimnasio');
 
   return (
     <div
@@ -221,6 +214,12 @@ const ModalNuevoSocio = ({
 
         <form onSubmit={handleSubmit} className={styles.form}>
           <div className={styles.body}>
+            {error && (
+              <div className={styles.avisoPlan} role="alert">
+                <span>{error}</span>
+              </div>
+            )}
+
             <div className={styles.row}>
               <div className={styles.formGroup}>
                 <label htmlFor="alta-nombre">Nombre y Apellido *</label>
@@ -311,7 +310,7 @@ const ModalNuevoSocio = ({
               </div>
             </div>
 
-            {/* Disciplina condicionada por plan */}
+            {/* Disciplina dinámica condicionada por plan */}
             {funciones.multidisciplina ? (
               <>
                 <div className={styles.row}>
@@ -325,126 +324,100 @@ const ModalNuevoSocio = ({
                     />
                   </div>
                   <div className={styles.formGroup}>
-                    <label htmlFor="alta-disciplina">Disciplina / Deporte *</label>
+                    <label htmlFor="alta-disciplina">Disciplina / Actividad *</label>
                     <select
                       id="alta-disciplina"
                       name="disciplina"
                       value={formData.disciplina}
                       onChange={handleChange}
                       required
-                      disabled={loading}
+                      disabled={loading || cargandoDisciplinas}
                     >
-                      <option value="">-- Seleccionar Actividad --</option>
-                      <option value="Vóley">Vóley</option>
-                      <option value="Newcom">Newcom</option>
-                      <option value="Gimnasio">Gimnasio</option>
+                      <option value="">
+                        {cargandoDisciplinas
+                          ? 'Cargando actividades...'
+                          : '-- Seleccionar Actividad --'}
+                      </option>
+                      {nombresDisciplinas.map((nombre) => (
+                        <option key={nombre} value={nombre}>
+                          {nombre}
+                        </option>
+                      ))}
                     </select>
                   </div>
                 </div>
 
-                {formData.disciplina === 'Vóley' && (
+                {formData.disciplina && (
                   <div className={styles.row}>
-                    <div className={styles.formGroup}>
-                      <label htmlFor="alta-rama-voley">Rama *</label>
-                      <select
-                        id="alta-rama-voley"
-                        name="rama"
-                        value={formData.rama}
-                        onChange={handleChange}
-                        required
-                        disabled={loading}
-                      >
-                        <option value="">-- Seleccionar Rama --</option>
-                        <option value="Masculino">Masculino</option>
-                        <option value="Femenino">Femenino</option>
-                      </select>
-                    </div>
-                    <div className={styles.formGroup}>
-                      <label htmlFor="alta-cat-voley">Categoría Vóley *</label>
-                      <select
-                        id="alta-cat-voley"
-                        name="disciplina_id"
-                        value={formData.disciplina_id}
-                        onChange={handleChange}
-                        required
-                        disabled={loading}
-                      >
-                        <option value="">-- Seleccionar Categoría --</option>
-                        {voleyLista.map((d) => (
-                          <option key={d.id} value={d.id}>
-                            {d.categoria} (${d.monto})
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-                )}
+                    {ramasDisponibles.length > 0 && (
+                      <div className={styles.formGroup}>
+                        <label htmlFor="alta-rama">Rama *</label>
+                        <select
+                          id="alta-rama"
+                          name="rama"
+                          value={formData.rama}
+                          onChange={handleChange}
+                          required
+                          disabled={loading}
+                        >
+                          <option value="">-- Seleccionar Rama --</option>
+                          {ramasDisponibles.map((rama) => (
+                            <option key={rama} value={rama}>
+                              {rama}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
 
-                {formData.disciplina === 'Newcom' && (
-                  <div className={styles.row}>
                     <div className={styles.formGroup}>
-                      <label htmlFor="alta-cat-newcom">Categoría Newcom *</label>
+                      <label htmlFor="alta-categoria-plan">
+                        {esGimnasio ? 'Plan de Gimnasio *' : 'Categoría / Arancel *'}
+                      </label>
                       <select
-                        id="alta-cat-newcom"
+                        id="alta-categoria-plan"
                         name="disciplina_id"
                         value={formData.disciplina_id}
                         onChange={handleChange}
                         required
-                        disabled={loading}
-                      >
-                        <option value="">-- Seleccionar Opción --</option>
-                        {newcomLista.map((d) => (
-                          <option key={d.id} value={d.id}>
-                            {d.categoria} (${d.monto})
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className={styles.formGroup}>
-                      <label>Rama / Restricción</label>
-                      <input
-                        type="text"
-                        disabled
-                        value="Mixto / Mayores Única"
-                        className={styles.inputReadonly}
-                      />
-                    </div>
-                  </div>
-                )}
-
-                {formData.disciplina === 'Gimnasio' && (
-                  <div className={styles.row}>
-                    <div className={styles.formGroup}>
-                      <label htmlFor="alta-plan-gym">Plan Gym Seleccionado *</label>
-                      <select
-                        id="alta-plan-gym"
-                        name="disciplina_id"
-                        value={formData.disciplina_id}
-                        onChange={handleChange}
-                        required
-                        disabled={loading}
-                      >
-                        <option value="">-- Seleccionar Plan --</option>
-                        {gimnasioLista.map((d) => (
-                          <option key={d.id} value={d.id}>
-                            {d.plan} (${d.monto})
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className={styles.formGroup}>
-                      <label>Límite Automatizado</label>
-                      <input
-                        type="text"
-                        disabled
-                        className={styles.inputReadonly}
-                        value={
-                          planGymSeleccionado
-                            ? `${planGymSeleccionado.limite_semanal || 'Ilimitado'} ingresos`
-                            : 'Seleccione un plan'
+                        disabled={
+                          loading || (ramasDisponibles.length > 0 && !formData.rama)
                         }
-                      />
+                      >
+                        <option value="">
+                          {esGimnasio
+                            ? '-- Seleccionar Plan Gym --'
+                            : '-- Seleccionar Categoría --'}
+                        </option>
+                        {opcionesFiltradas.map((d) => {
+                          const etiqueta =
+                            d.categoria || d.plan || d.nombre || 'General';
+                          return (
+                            <option key={d.id} value={d.id}>
+                              {etiqueta} (${Number(d.monto || 0).toLocaleString('es-AR')})
+                            </option>
+                          );
+                        })}
+                      </select>
                     </div>
+
+                    {ramasDisponibles.length === 0 && (
+                      <div className={styles.formGroup}>
+                        <label>Límite Semanal</label>
+                        <input
+                          type="text"
+                          disabled
+                          className={styles.inputReadonly}
+                          value={
+                            disciplinaSeleccionadaObj
+                              ? disciplinaSeleccionadaObj.limite_semanal
+                                ? `${disciplinaSeleccionadaObj.limite_semanal} ingresos / semana`
+                                : 'Acceso libre / ilimitado'
+                              : 'Seleccione una opción'
+                          }
+                        />
+                      </div>
+                    )}
                   </div>
                 )}
               </>

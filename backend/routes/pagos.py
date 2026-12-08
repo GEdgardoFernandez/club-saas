@@ -5,12 +5,15 @@
 # ──────────────────────────────────────────────
 
 import os
+from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 from flask import Blueprint, request, jsonify, g
 import mercadopago
 from config.database import db
 from config.settings import Settings
 from models.club import Club
+from models.socio import Socio
+from models.entrada import Entrada
 from middlewares.auth_middleware import token_required
 
 pagos_bp = Blueprint('pagos_bp', __name__)
@@ -44,9 +47,17 @@ def crear_preferencia_pago():
     """
     try:
         club_id = g.current_user['club_id']
-        club = Club.query.get(club_id)
+        club = db.session.get(Club, club_id)
         if not club or not club.activo:
             return jsonify({"success": False, "error": "Institución no encontrada o inactiva"}), 403
+
+        plan = (getattr(club, "plan_saas", "BASICO") or "BASICO").upper()
+        if plan == "BASICO":
+            return jsonify({
+                "success": False,
+                "error": "El cobro de entradas con Mercado Pago requiere Plan Intermedio o Avanzado.",
+                "codigo": "PLAN_INSUFICIENTE"
+            }), 403
 
         sdk = _obtener_sdk_club(club)
         if not sdk:
@@ -132,7 +143,7 @@ def webhook_mp(club_slug):
     """
     Webhook de Mercado Pago aislado por club_slug.
     Consulta el pago directamente en la API de Mercado Pago usando el token del club
-    y registra la entrada aprobada de forma idempotente.
+    y registra la entrada aprobada de forma idempotente en la tabla 'entradas'.
     """
     try:
         club = Club.query.filter_by(slug=club_slug.lower().strip(), activo=True).first()
@@ -154,7 +165,7 @@ def webhook_mp(club_slug):
         payment_id_str = str(payment_id)
 
         # Idempotencia: si ya procesamos este payment_id para este club, no duplicamos el registro
-        existente = PagoEntrada.query.filter_by(club_id=club.id, payment_id=payment_id_str).first()
+        existente = Entrada.query.filter_by(club_id=club.id, payment_id=payment_id_str).first()
         if existente:
             return '', 200
 
@@ -163,21 +174,32 @@ def webhook_mp(club_slug):
 
         if payment.get('status') == 'approved':
             metadata = payment.get('metadata') or {}
-            tipo_entrada = metadata.get('tipo_entrada') or 'local'
-            dni_socio = metadata.get('dni_socio')
-            cantidad = int(metadata.get('cantidad') or 1)
+            tipo_entrada = str(metadata.get('tipo_entrada') or 'local').lower()
+            dni_socio = str(metadata.get('dni_socio') or '').strip() or None
+            cantidad = max(1, int(metadata.get('cantidad') or 1))
             monto_aprobado = Decimal(str(payment.get('transaction_amount') or 0))
+            precio_unitario = (monto_aprobado / Decimal(str(cantidad))).quantize(Decimal('0.01'))
             preference_id = payment.get('order', {}).get('id')
 
-            nueva_entrada = PagoEntrada(
+            socio_id = None
+            if dni_socio:
+                socio = Socio.query.filter_by(club_id=club.id, dni=dni_socio).first()
+                if socio:
+                    socio_id = socio.id
+
+            nueva_entrada = Entrada(
                 club_id=club.id,
+                socio_id=socio_id,
+                dni_comprador=dni_socio,
                 payment_id=payment_id_str,
                 preference_id=str(preference_id) if preference_id else None,
-                tipo_entrada=tipo_entrada,
-                dni_socio=dni_socio,
+                tipo=tipo_entrada,
                 cantidad=cantidad,
-                precio=monto_aprobado,
-                estado='aprobado'
+                precio_unitario=precio_unitario,
+                precio_total=monto_aprobado,
+                metodo_pago='MERCADO_PAGO',
+                estado='APROBADO',
+                created_at=datetime.now(timezone.utc),
             )
             db.session.add(nueva_entrada)
             db.session.commit()

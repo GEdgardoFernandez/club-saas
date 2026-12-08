@@ -21,7 +21,7 @@ const PERMISOS_COBRO_POR_PLAN = {
 };
 
 function normalizarClavePlan(planRaw) {
-  const clave = String(planRaw || 'AVANZADO')
+  const clave = String(planRaw || 'BASICO')
     .trim()
     .toUpperCase()
     .normalize('NFD')
@@ -34,9 +34,9 @@ function normalizarClavePlan(planRaw) {
 
 function resolverFuncionesCobro(club = {}, planProp = null) {
   const codigo = normalizarClavePlan(
-    planProp || club.plan || club.plan_nombre || club.tipo_plan || 'AVANZADO'
+    planProp || club.plan || club.plan_nombre || club.tipo_plan || 'BASICO'
   );
-  const base = PERMISOS_COBRO_POR_PLAN[codigo] || PERMISOS_COBRO_POR_PLAN.AVANZADO;
+  const base = PERMISOS_COBRO_POR_PLAN[codigo] || PERMISOS_COBRO_POR_PLAN.BASICO;
 
   const custom =
     club.funciones_plan ||
@@ -113,24 +113,28 @@ export default function ModalCobrarCuota({
   plan = null,
   onSolicitarUpgrade,
 }) {
+  const funciones = useMemo(
+    () => resolverFuncionesCobro(club, plan),
+    [club, plan]
+  );
+
   const {
     dni,
     setDni,
     socio,
     buscando,
     errorBusqueda,
+    errorPago,
     formPago,
     handleChangePago,
     buscarSocio,
     handleCobrar,
     enviando,
     resetModal,
-  } = useModalCobrarCuota(onPagoRegistrado);
-
-  const funciones = useMemo(
-    () => resolverFuncionesCobro(club, plan),
-    [club, plan]
-  );
+  } = useModalCobrarCuota(onPagoRegistrado, {
+    club,
+    plan: funciones.codigo,
+  });
 
   useEffect(() => {
     if (!isOpen || enviando) return;
@@ -281,7 +285,7 @@ export default function ModalCobrarCuota({
                       {socio.nombre_apellido || socio.nombre || 'Sin nombre'}
                     </div>
                     <div className={styles.socioSub}>
-                      {socio.numero_socio || 'S/N'} · {nombreClub}
+                      {socio.numero_socio || 'S/N'} · {socio.disciplina || 'Sin disciplina'}
                     </div>
                   </div>
                   <span
@@ -304,11 +308,27 @@ export default function ModalCobrarCuota({
                       {socio.fecha_vencimiento || 'Sin registro'}
                     </div>
                   </div>
+                  {socio.cuota_pendiente && (
+                    <div className={styles.dato}>
+                      <div className={styles.datoLabel}>Cuota pendiente</div>
+                      <div className={styles.datoValue}>
+                        ${Number(socio.cuota_pendiente.monto).toLocaleString('es-AR')} (
+                        {socio.cuota_pendiente.tipo_cuota})
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
 
               <div className={styles.pagoSection}>
                 <p className={styles.sectionTitle}>Registrar pago</p>
+
+                {errorPago && (
+                  <div className={styles.errorMsg} role="alert">
+                    {errorPago}
+                  </div>
+                )}
+
                 <div className={styles.row}>
                   <div className={styles.formGroup}>
                     <label htmlFor="pago-monto">Monto</label>

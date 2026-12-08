@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 
 function normalizarPlan(planRaw) {
-  const clave = String(planRaw || 'AVANZADO')
+  const clave = String(planRaw || 'BASICO')
     .trim()
     .toUpperCase()
     .normalize('NFD')
@@ -25,15 +25,29 @@ function obtenerRolDesdeToken(token) {
 }
 
 export const useCrearUsuario = (
-  onUsuarioCreado,
+  onUsuarioGuardado,
   onClose,
   isOpen,
-  { club = null, plan = null } = {}
+  { club = null, plan = null, usuarioAEditar = null } = {}
 ) => {
   const obtenerFechaHoy = () => new Date().toISOString().split('T')[0];
+  const esEdicion = Boolean(usuarioAEditar?.id);
 
-  const estadoInicial = useMemo(
-    () => ({
+  const estadoInicial = useMemo(() => {
+    if (usuarioAEditar?.id) {
+      return {
+        nombre: usuarioAEditar.nombre || '',
+        email: usuarioAEditar.email || '',
+        password: '',
+        rol: String(usuarioAEditar.rol || 'recepcionista').toLowerCase(),
+        activo: usuarioAEditar.activo !== false,
+        club: club?.slug || '',
+        created_at: usuarioAEditar.created_at
+          ? String(usuarioAEditar.created_at).slice(0, 10)
+          : obtenerFechaHoy(),
+      };
+    }
+    return {
       nombre: '',
       email: '',
       password: '',
@@ -41,9 +55,8 @@ export const useCrearUsuario = (
       activo: true,
       club: club?.slug || '',
       created_at: obtenerFechaHoy(),
-    }),
-    [club?.slug]
-  );
+    };
+  }, [club?.slug, usuarioAEditar]);
 
   const [formData, setFormData] = useState(estadoInicial);
   const [loading, setLoading] = useState(false);
@@ -51,12 +64,15 @@ export const useCrearUsuario = (
 
   const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
   const rolUsuario = obtenerRolDesdeToken(token);
-  const esAdmin = rolUsuario === 'admin' || rolUsuario === 'administrador';
-  const planActivo = normalizarPlan(plan || club?.plan || 'AVANZADO');
+  const esAdmin =
+    rolUsuario === 'admin' ||
+    rolUsuario === 'administrador' ||
+    rolUsuario === 'superadmin';
+  const planActivo = normalizarPlan(plan || club?.plan || 'BASICO');
   const permitidoPorPlan = planActivo === 'INTERMEDIO' || planActivo === 'AVANZADO';
 
   useEffect(() => {
-    if (!isOpen) {
+    if (isOpen) {
       setFormData(estadoInicial);
       setError(null);
     }
@@ -75,7 +91,7 @@ export const useCrearUsuario = (
     setError(null);
 
     if (!esAdmin) {
-      const msg = 'No tenés permisos para crear usuarios.';
+      const msg = 'No tenés permisos para gestionar usuarios.';
       setError(msg);
       return { exito: false, mensaje: msg };
     }
@@ -86,19 +102,39 @@ export const useCrearUsuario = (
       return { exito: false, mensaje: msg };
     }
 
+    if (!esEdicion && (!formData.password || formData.password.length < 6)) {
+      const msg = 'La contraseña inicial debe tener al menos 6 caracteres.';
+      setError(msg);
+      return { exito: false, mensaje: msg };
+    }
+
+    if (esEdicion && formData.password && formData.password.length < 6) {
+      const msg = 'La nueva contraseña debe tener al menos 6 caracteres.';
+      setError(msg);
+      return { exito: false, mensaje: msg };
+    }
+
     setLoading(true);
     try {
       const apiUrl =
         club?.apiUrl || club?.api_url || import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
       const payload = {
-        ...formData,
+        nombre: formData.nombre.trim(),
+        email: formData.email.trim().toLowerCase(),
+        rol: String(formData.rol || 'RECEPCIONISTA').toUpperCase(),
+        activo: Boolean(formData.activo),
+        ...(formData.password ? { password: formData.password } : {}),
         ...(club?.slug ? { club: club.slug } : {}),
         ...(club?.id ? { club_id: club.id } : {}),
       };
 
-      const response = await fetch(`${apiUrl}/usuarios`, {
-        method: 'POST',
+      const url = esEdicion
+        ? `${apiUrl}/usuarios/${usuarioAEditar.id}`
+        : `${apiUrl}/usuarios`;
+
+      const response = await fetch(url, {
+        method: esEdicion ? 'PUT' : 'POST',
         headers: {
           'Content-Type': 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -108,18 +144,22 @@ export const useCrearUsuario = (
 
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
-        throw new Error(data.error || data.mensaje || 'Error al crear el usuario.');
+        throw new Error(
+          data.error ||
+            data.mensaje ||
+            (esEdicion ? 'Error al actualizar el usuario.' : 'Error al crear el usuario.')
+        );
       }
 
-      if (typeof onUsuarioCreado === 'function') {
-        onUsuarioCreado(data.usuario || data);
+      if (typeof onUsuarioGuardado === 'function') {
+        onUsuarioGuardado(data.usuario || data);
       }
       if (typeof onClose === 'function') {
         onClose();
       }
       return { exito: true, usuario: data.usuario || data };
     } catch (err) {
-      const msg = err?.message || 'Error al procesar el alta.';
+      const msg = err?.message || 'Error al procesar la solicitud.';
       setError(msg);
       return { exito: false, mensaje: msg };
     } finally {
@@ -132,6 +172,7 @@ export const useCrearUsuario = (
     loading,
     error,
     esAdmin,
+    esEdicion,
     permitidoPorPlan,
     planActivo,
     handleChange,

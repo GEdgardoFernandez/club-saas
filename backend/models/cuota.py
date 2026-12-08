@@ -1,10 +1,11 @@
 import enum
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from config.database import db
 
 
 class TipoCuota(enum.Enum):
     MENSUAL_SOCIO = "Mensual Socio"
+    MEMBRESIA_GIMNASIO = "Membresia Gimnasio"
     ANUAL_FEDERACION = "Anual Federacion"
     CANON_ADMIN = "Canon Admin"
 
@@ -18,6 +19,7 @@ class Cuota(db.Model):
     __tablename__ = 'cuotas'
     __table_args__ = (
         db.Index('ix_cuotas_club_fecha_pago', 'club_id', 'fecha_pago'),
+        db.Index('ix_cuotas_club_estado', 'club_id', 'estado'),
     )
 
     id = db.Column(db.Integer, primary_key=True)
@@ -36,6 +38,17 @@ class Cuota(db.Model):
 
     socio = db.relationship('Socio', backref=db.backref('cuotas', lazy=True))
 
+    @property
+    def esta_vencida(self) -> bool:
+        return self.estado == EstadoCuota.ADEUDADO and bool(self.fecha_vencimiento and self.fecha_vencimiento < date.today())
+
+    def marcar_como_pagada(self, tipo_pago: str = "EFECTIVO", fecha_pago: date | None = None, usuario_id: int | None = None):
+        self.estado = EstadoCuota.PAGO
+        self.fecha_pago = fecha_pago or date.today()
+        self.tipo_pago = str(tipo_pago or "EFECTIVO").upper().strip()
+        if usuario_id is not None:
+            self.registrado_por = usuario_id
+
     def to_dict(self):
         return {
             "id": self.id,
@@ -45,6 +58,7 @@ class Cuota(db.Model):
             "monto": float(self.monto),
             "estado": self.estado.value if isinstance(self.estado, enum.Enum) else self.estado,
             "fecha_vencimiento": str(self.fecha_vencimiento) if self.fecha_vencimiento else None,
+            "esta_vencida": self.esta_vencida,
             "mes": self.mes,
             "fecha_pago": str(self.fecha_pago) if self.fecha_pago else None,
             "tipo_pago": self.tipo_pago,

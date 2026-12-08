@@ -1,8 +1,8 @@
 import { useState } from 'react';
 
-function calcularFechaVencimientoDefault(nombreDisciplina, plan = 'AVANZADO') {
+function calcularFechaVencimientoDefault(nombreDisciplina, plan = 'BASICO') {
   const hoy = new Date();
-  const planClave = String(plan || 'AVANZADO').toUpperCase();
+  const planClave = String(plan || 'BASICO').toUpperCase();
   const textoNormalizado = (nombreDisciplina || '')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
@@ -28,7 +28,7 @@ export default function useModalCobrarCuota(
 
   const hoy = new Date();
   const fechaHoy = hoy.toISOString().split('T')[0];
-  const planActivo = String(plan || club?.plan || 'AVANZADO').toUpperCase();
+  const planActivo = String(plan || club?.plan || 'BASICO').toUpperCase();
   const apiUrl =
     club?.apiUrl || club?.api_url || import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
@@ -83,6 +83,11 @@ export default function useModalCobrarCuota(
       setSocio(socioEncontrado);
       setFormPago((prev) => ({
         ...prev,
+        monto:
+          socioEncontrado.monto_sugerido !== null &&
+          socioEncontrado.monto_sugerido !== undefined
+            ? String(socioEncontrado.monto_sugerido)
+            : prev.monto,
         fecha_vencimiento: calcularFechaVencimientoDefault(
           socioEncontrado.disciplina,
           planActivo

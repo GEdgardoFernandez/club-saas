@@ -15,23 +15,40 @@ function decodificarJwt(token) {
   return JSON.parse(jsonPayload);
 }
 
+function leerClubLocalStorage() {
+  try {
+    const raw =
+      localStorage.getItem('club_activo') || localStorage.getItem('club');
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
 export function useAuth(club = null, planProp = null) {
+  const clubInicial = club || leerClubLocalStorage();
+
   const [authState, setAuthState] = useState({
     isAdmin: false,
     user: null,
-    plan: planProp || club?.plan || 'AVANZADO',
+    plan: String(
+      planProp || clubInicial?.plan || clubInicial?.plan_nombre || 'BASICO'
+    ).toUpperCase(),
     loading: true,
   });
 
   useEffect(() => {
     const verificarAutenticacion = () => {
       const token = localStorage.getItem('token');
+      const clubGuardado = club || leerClubLocalStorage();
 
       if (!token) {
         setAuthState({
           isAdmin: false,
           user: null,
-          plan: planProp || club?.plan || 'BASICO',
+          plan: String(
+            planProp || clubGuardado?.plan || clubGuardado?.plan_nombre || 'BASICO'
+          ).toUpperCase(),
           loading: false,
         });
         return;
@@ -46,14 +63,15 @@ export function useAuth(club = null, planProp = null) {
         const esAdmin =
           rolUsuario === 'admin' ||
           rolUsuario === 'administrador' ||
+          rolUsuario === 'superadmin' ||
           nombreUsuario.toLowerCase() === 'administrador';
 
         const planActivo = String(
           planProp ||
             payload.plan ||
-            club?.plan ||
-            club?.plan_nombre ||
-            'AVANZADO'
+            clubGuardado?.plan ||
+            clubGuardado?.plan_nombre ||
+            'BASICO'
         ).toUpperCase();
 
         setAuthState({
@@ -62,7 +80,8 @@ export function useAuth(club = null, planProp = null) {
             id: payload.user_id ?? payload.id ?? null,
             username: nombreUsuario,
             role: rolUsuario,
-            club: payload.club || club?.slug || null,
+            club: payload.club || clubGuardado?.slug || null,
+            club_id: payload.club_id ?? clubGuardado?.id ?? null,
           },
           plan: planActivo,
           loading: false,
@@ -72,7 +91,9 @@ export function useAuth(club = null, planProp = null) {
         setAuthState({
           isAdmin: false,
           user: null,
-          plan: planProp || club?.plan || 'BASICO',
+          plan: String(
+            planProp || clubGuardado?.plan || clubGuardado?.plan_nombre || 'BASICO'
+          ).toUpperCase(),
           loading: false,
         });
       }
@@ -81,7 +102,7 @@ export function useAuth(club = null, planProp = null) {
     verificarAutenticacion();
     window.addEventListener('storage', verificarAutenticacion);
     return () => window.removeEventListener('storage', verificarAutenticacion);
-  }, [club?.plan, club?.plan_nombre, club?.slug, planProp]);
+  }, [club, planProp]);
 
   return authState;
 }

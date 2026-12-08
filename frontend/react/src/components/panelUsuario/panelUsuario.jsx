@@ -28,7 +28,7 @@ const PERMISOS_PANEL_POR_PLAN = {
 };
 
 function normalizarClavePlan(planRaw) {
-  const clave = String(planRaw || 'AVANZADO')
+  const clave = String(planRaw || 'BASICO')
     .trim()
     .toUpperCase()
     .normalize('NFD')
@@ -41,9 +41,9 @@ function normalizarClavePlan(planRaw) {
 
 function resolverFuncionesPanel(club = {}, planProp = null) {
   const codigo = normalizarClavePlan(
-    planProp || club.plan || club.plan_nombre || club.tipo_plan || 'AVANZADO'
+    planProp || club.plan || club.plan_nombre || club.tipo_plan || 'BASICO'
   );
-  const base = PERMISOS_PANEL_POR_PLAN[codigo] || PERMISOS_PANEL_POR_PLAN.AVANZADO;
+  const base = PERMISOS_PANEL_POR_PLAN[codigo] || PERMISOS_PANEL_POR_PLAN.BASICO;
 
   const custom =
     club.funciones_plan ||
@@ -106,6 +106,8 @@ const PanelUsuario = ({
   plan = null,
   onSolicitarUpgrade,
 }) => {
+  const funciones = useMemo(() => resolverFuncionesPanel(club, plan), [club, plan]);
+
   const {
     nombreUsuario,
     rolUsuario,
@@ -115,18 +117,19 @@ const PanelUsuario = ({
     toggleMenu,
     cambiarVista,
     loading,
+    errorPanel,
     listas,
     finanzas,
     cerrarSesion,
+    toggleEstadoUsuario,
     handleEliminar,
     cargarDatosAdmin,
-  } = usePanelUsuario();
+  } = usePanelUsuario({ club, plan: funciones.codigo });
 
   const [modalAbierto, setModalAbierto] = useState(false);
+  const [usuarioAEditar, setUsuarioAEditar] = useState(null);
   const [avisoPlan, setAvisoPlan] = useState(null);
   const dropdownRef = useRef(null);
-
-  const funciones = useMemo(() => resolverFuncionesPanel(club, plan), [club, plan]);
 
   useEffect(() => {
     if (!menuAbierto) return;
@@ -164,11 +167,12 @@ const PanelUsuario = ({
   };
 
   const usuariosLista = Array.isArray(listas?.usuarios) ? listas.usuarios : [];
+  const usuariosActivosCount = usuariosLista.filter((u) => u.activo !== false).length;
   const sociosLista = Array.isArray(listas?.socios) ? listas.socios : [];
 
   const limiteUsuariosAlcanzado =
     Number.isFinite(funciones.maxUsuarios) &&
-    usuariosLista.length >= funciones.maxUsuarios;
+    usuariosActivosCount >= funciones.maxUsuarios;
 
   const inicialesUsuario = String(nombreUsuario || 'US')
     .trim()
@@ -194,15 +198,23 @@ const PanelUsuario = ({
     }
     if (limiteUsuariosAlcanzado) {
       setAvisoPlan(
-        `Alcanzaste el límite de ${funciones.maxUsuarios} operadores en ${funciones.etiqueta}.`
+        `Alcanzaste el límite de ${funciones.maxUsuarios} operadores activos en ${funciones.etiqueta}.`
       );
       return;
     }
     setAvisoPlan(null);
+    setUsuarioAEditar(null);
     setModalAbierto(true);
   };
 
-  const usuarioCreadoCallback = () => {
+  const handleAbrirEditarUsuario = (user) => {
+    setAvisoPlan(null);
+    setUsuarioAEditar(user);
+    setModalAbierto(true);
+  };
+
+  const usuarioGuardadoCallback = () => {
+    setUsuarioAEditar(null);
     if (typeof cargarDatosAdmin === 'function') {
       cargarDatosAdmin('usuarios');
     }
@@ -316,11 +328,11 @@ const PanelUsuario = ({
       <main className={styles.mainContent}>
         {loading && <div className={styles.loader}>Actualizando datos...</div>}
 
-        {avisoPlan && (
+        {(avisoPlan || errorPanel) && (
           <div className={styles.avisoPlan} role="status">
-            <span>{avisoPlan}</span>
+            <span>{errorPanel || avisoPlan}</span>
             <div className={styles.avisoAcciones}>
-              {typeof onSolicitarUpgrade === 'function' && (
+              {avisoPlan && typeof onSolicitarUpgrade === 'function' && (
                 <button
                   type="button"
                   className={styles.btnUpgrade}
@@ -386,7 +398,7 @@ const PanelUsuario = ({
               <div>
                 <h3>Gestión de Personal de Recepción</h3>
                 <p className={styles.cardSub}>
-                  Operadores activos: {usuariosLista.length}
+                  Operadores activos: {usuariosActivosCount}
                   {Number.isFinite(funciones.maxUsuarios)
                     ? ` / ${funciones.maxUsuarios} permitidos en ${funciones.etiqueta}`
                     : ' (ilimitados)'}
@@ -403,20 +415,45 @@ const PanelUsuario = ({
             </div>
 
             <ul className={styles.list}>
-              {usuariosLista.map((user) => (
-                <li key={user.id}>
-                  <span>
-                    <strong>{user.nombre}</strong> — Rol: {user.rol || 'recepcionista'}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => handleEliminar('usuarios', user.id)}
-                    className={styles.btnDelete}
-                  >
-                    Eliminar
-                  </button>
-                </li>
-              ))}
+              {usuariosLista.map((user) => {
+                const estaActivo = user.activo !== false;
+                return (
+                  <li key={user.id} style={{ opacity: estaActivo ? 1 : 0.65 }}>
+                    <span>
+                      <strong>{user.nombre}</strong> ({user.email}) — Rol:{' '}
+                      {user.rol || 'RECEPCIONISTA'} ·{' '}
+                      <em>{estaActivo ? 'Activo' : 'Suspendido'}</em>
+                    </span>
+                    <div style={{ display: 'flex', gap: '0.5rem' }}>
+                      <button
+                        type="button"
+                        onClick={() => handleAbrirEditarUsuario(user)}
+                        className={styles.btnCreate}
+                      >
+                        Editar
+                      </button>
+                      {estaActivo ? (
+                        <button
+                          type="button"
+                          onClick={() => handleEliminar('usuarios', user.id)}
+                          className={styles.btnDelete}
+                        >
+                          Suspender
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => toggleEstadoUsuario(user)}
+                          className={styles.btnCreate}
+                          disabled={limiteUsuariosAlcanzado}
+                        >
+                          Reactivar
+                        </button>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
               {usuariosLista.length === 0 && (
                 <p className={styles.emptyText}>No hay usuarios registrados.</p>
               )}
@@ -464,11 +501,11 @@ const PanelUsuario = ({
                           disabled={!funciones.eliminarSocios}
                           title={
                             funciones.eliminarSocios
-                              ? 'Eliminar socio permanentemente'
+                              ? 'Dar de baja al socio'
                               : 'Disponible en Plan Avanzado'
                           }
                         >
-                          Eliminar permanentemente
+                          Eliminar
                         </button>
                       </td>
                     </tr>
@@ -489,10 +526,14 @@ const PanelUsuario = ({
 
       <ModalCrearUsuario
         isOpen={modalAbierto}
-        onClose={() => setModalAbierto(false)}
-        onUsuarioCreado={usuarioCreadoCallback}
+        onClose={() => {
+          setModalAbierto(false);
+          setUsuarioAEditar(null);
+        }}
+        onUsuarioCreado={usuarioGuardadoCallback}
         club={club}
-        plan={plan}
+        plan={funciones.codigo}
+        usuarioAEditar={usuarioAEditar}
       />
     </div>
   );

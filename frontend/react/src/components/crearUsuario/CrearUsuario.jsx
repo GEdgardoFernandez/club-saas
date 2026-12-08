@@ -9,14 +9,27 @@ const TEMA_MODAL_USUARIO = {
   nombre: '',
 };
 
-const ModalCrearUsuario = ({ isOpen, onClose, onUsuarioCreado, club = {} }) => {
+const ModalCrearUsuario = ({
+  isOpen,
+  onClose,
+  onUsuarioCreado,
+  club = {},
+  plan = null,
+  usuarioAEditar = null,
+}) => {
   const {
     formData,
     loading,
+    error,
     esAdmin,
+    esEdicion,
     handleChange,
     handleSubmit,
-  } = useCrearUsuario(onUsuarioCreado, onClose, isOpen);
+  } = useCrearUsuario(onUsuarioCreado, onClose, isOpen, {
+    club,
+    plan,
+    usuarioAEditar,
+  });
 
   useEffect(() => {
     if (!isOpen || !esAdmin || loading) return;
@@ -56,7 +69,7 @@ const ModalCrearUsuario = ({ isOpen, onClose, onUsuarioCreado, club = {} }) => {
       onClick={handleOverlayClick}
       role="dialog"
       aria-modal="true"
-      aria-label="Alta de Nuevo Usuario"
+      aria-label={esEdicion ? 'Editar Usuario' : 'Alta de Nuevo Usuario'}
     >
       <div className={styles.modalContainer}>
         <div className={styles.topAccent} />
@@ -72,8 +85,12 @@ const ModalCrearUsuario = ({ isOpen, onClose, onUsuarioCreado, club = {} }) => {
               </div>
             ) : null}
 
-            <h3>Alta de Nuevo Usuario</h3>
-            <p>Asignación de credenciales para personal del club</p>
+            <h3>{esEdicion ? 'Editar Operador' : 'Alta de Nuevo Usuario'}</h3>
+            <p>
+              {esEdicion
+                ? 'Modificá permisos, credenciales o estado de acceso'
+                : 'Asignación de credenciales para personal del club'}
+            </p>
           </div>
 
           <button
@@ -88,6 +105,12 @@ const ModalCrearUsuario = ({ isOpen, onClose, onUsuarioCreado, club = {} }) => {
         </div>
 
         <form onSubmit={handleSubmit} className={styles.userForm}>
+          {error && (
+            <div role="alert" style={{ color: '#dc2626', fontSize: '0.875rem', marginBottom: '0.75rem' }}>
+              {error}
+            </div>
+          )}
+
           <div className={styles.formGroup}>
             <label htmlFor="usuario-nombre">Nombre Completo</label>
             <input
@@ -117,15 +140,21 @@ const ModalCrearUsuario = ({ isOpen, onClose, onUsuarioCreado, club = {} }) => {
           </div>
 
           <div className={styles.formGroup}>
-            <label htmlFor="usuario-password">Contraseña Inicial</label>
+            <label htmlFor="usuario-password">
+              {esEdicion ? 'Nueva Contraseña (opcional)' : 'Contraseña Inicial'}
+            </label>
             <input
               id="usuario-password"
               type="password"
               name="password"
-              required
+              required={!esEdicion}
               value={formData.password}
               onChange={handleChange}
-              placeholder="Mínimo 6 caracteres"
+              placeholder={
+                esEdicion
+                  ? 'Dejar vacío para mantener la actual'
+                  : 'Mínimo 6 caracteres'
+              }
               disabled={loading}
             />
           </div>
@@ -192,7 +221,7 @@ const ModalCrearUsuario = ({ isOpen, onClose, onUsuarioCreado, club = {} }) => {
               className={styles.btnSubmit}
               disabled={loading}
             >
-              {loading ? 'Guardando...' : 'Registrar'}
+              {loading ? 'Guardando...' : esEdicion ? 'Guardar Cambios' : 'Registrar'}
             </button>
           </div>
         </form>

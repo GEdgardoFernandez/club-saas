@@ -40,45 +40,20 @@ function resolverPermisosDisciplinas(club = {}, planProp = null) {
   const base =
     PERMISOS_DISCIPLINAS_POR_PLAN[codigo] || PERMISOS_DISCIPLINAS_POR_PLAN.AVANZADO;
 
-  const custom =
-    club.funciones_plan ||
-    club.funcionesPlan ||
-    club.features ||
-    club.permisos_plan ||
-    null;
-
-  if (Array.isArray(custom)) {
-    const set = new Set(custom.map((item) => String(item).toLowerCase()));
-    return {
-      codigo,
-      etiqueta: base.etiqueta,
-      verDisciplinas: true,
-      editarPrecios:
-        set.has('editar_precios') ||
-        set.has('disciplinas_precios') ||
-        set.has('gestion_disciplinas') ||
-        base.editarPrecios,
-    };
-  }
-
-  if (custom && typeof custom === 'object') {
-    return {
-      codigo,
-      etiqueta: base.etiqueta,
-      verDisciplinas: true,
-      editarPrecios:
-        custom.editarPrecios ??
-        custom.editar_precios ??
-        custom.gestionDisciplinas ??
-        base.editarPrecios,
-    };
-  }
-
   return {
     codigo,
     ...base,
   };
 }
+
+const NUEVA_DISCIPLINA_INICIAL = {
+  nombre: '',
+  rama: '',
+  categoria: '',
+  plan: '',
+  limite_semanal: '',
+  monto: '',
+};
 
 export default function ModalDisciplinas({
   isOpen,
@@ -89,9 +64,11 @@ export default function ModalDisciplinas({
 }) {
   const [disciplinas, setDisciplinas] = useState([]);
   const [editando, setEditando] = useState({});
+  const [nuevaDisc, setNuevaDisc] = useState(NUEVA_DISCIPLINA_INICIAL);
+  const [creando, setCreando] = useState(false);
   const [guardando, setGuardando] = useState(null);
   const [cargandoLista, setCargandoLista] = useState(false);
-  const [feedback, setFeedback] = useState(null); // { tipo: 'ok' | 'error' | 'plan', texto: string }
+  const [feedback, setFeedback] = useState(null);
 
   const permisos = useMemo(
     () => resolverPermisosDisciplinas(club, plan),
@@ -99,57 +76,47 @@ export default function ModalDisciplinas({
   );
 
   useEffect(() => {
-    if (!isOpen || guardando !== null) return;
+    if (!isOpen || guardando !== null || creando) return;
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape') {
-        onClose?.();
-      }
+      if (e.key === 'Escape') onClose?.();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, guardando, onClose]);
+  }, [isOpen, guardando, creando, onClose]);
+
+  const cargarDisciplinas = async () => {
+    setCargandoLista(true);
+    try {
+      const token = localStorage.getItem('token');
+      const r = await fetch(`${API_URL}/disciplinas`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      const data = await r.json().catch(() => []);
+      if (!r.ok) {
+        throw new Error(data?.error || 'No se pudieron cargar las disciplinas');
+      }
+      const lista = Array.isArray(data) ? data : data?.disciplinas || [];
+      setDisciplinas(lista);
+      const montos = {};
+      lista.forEach((d) => {
+        montos[d.id] = d.monto ?? '';
+      });
+      setEditando(montos);
+    } catch (err) {
+      setFeedback({
+        tipo: 'error',
+        texto: err?.message || 'Error al cargar las disciplinas',
+      });
+    } finally {
+      setCargandoLista(false);
+    }
+  };
 
   useEffect(() => {
     if (!isOpen) return;
-
-    let cancelado = false;
-    setCargandoLista(true);
     setFeedback(null);
-
-    const token = localStorage.getItem('token');
-    fetch(`${API_URL}/disciplinas`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    })
-      .then(async (r) => {
-        const data = await r.json().catch(() => []);
-        if (!r.ok) {
-          throw new Error(data?.error || 'No se pudieron cargar las disciplinas');
-        }
-        return Array.isArray(data) ? data : data?.disciplinas || [];
-      })
-      .then((lista) => {
-        if (cancelado) return;
-        setDisciplinas(lista);
-        const montos = {};
-        lista.forEach((d) => {
-          montos[d.id] = d.monto ?? '';
-        });
-        setEditando(montos);
-      })
-      .catch((err) => {
-        if (cancelado) return;
-        setFeedback({
-          tipo: 'error',
-          texto: err?.message || 'Error al cargar las disciplinas',
-        });
-      })
-      .finally(() => {
-        if (!cancelado) setCargandoLista(false);
-      });
-
-    return () => {
-      cancelado = true;
-    };
+    setNuevaDisc(NUEVA_DISCIPLINA_INICIAL);
+    cargarDisciplinas();
   }, [isOpen]);
 
   if (!isOpen) return null;
@@ -164,6 +131,68 @@ export default function ModalDisciplinas({
     '--disc-primary': colorPrimario,
     '--disc-secondary': colorSecundario,
     '--disc-accent': colorAcento,
+  };
+
+  const handleCrearDisciplina = async (e) => {
+    e.preventDefault();
+    if (!permisos.editarPrecios) {
+      setFeedback({
+        tipo: 'plan',
+        texto: `La carga de categorías y membresías requiere Plan Intermedio o superior (actual: ${permisos.etiqueta}).`,
+      });
+      return;
+    }
+
+    const nombreLimpio = nuevaDisc.nombre.trim();
+    const montoNum = parseFloat(nuevaDisc.monto);
+    if (!nombreLimpio || Number.isNaN(montoNum) || montoNum < 0) {
+      setFeedback({
+        tipo: 'error',
+        texto: 'Completá el nombre de la disciplina/gimnasio y un monto válido.',
+      });
+      return;
+    }
+
+    setCreando(true);
+    setFeedback(null);
+
+    try {
+      const token = localStorage.getItem('token');
+      const res = await fetch(`${API_URL}/disciplinas`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({
+          nombre: nombreLimpio,
+          rama: nuevaDisc.rama.trim() || null,
+          categoria: nuevaDisc.categoria.trim() || null,
+          plan: nuevaDisc.plan.trim() || null,
+          limite_semanal: nuevaDisc.limite_semanal ? Number(nuevaDisc.limite_semanal) : null,
+          monto: montoNum,
+        }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data?.error || 'Error al crear la disciplina');
+      }
+
+      setNuevaDisc(NUEVA_DISCIPLINA_INICIAL);
+      await cargarDisciplinas();
+      setFeedback({
+        tipo: 'ok',
+        texto: 'Disciplina / Membresía agregada correctamente.',
+      });
+    } catch (err) {
+      setFeedback({
+        tipo: 'error',
+        texto: err?.message || 'Error al crear la disciplina.',
+      });
+    } finally {
+      setCreando(false);
+    }
   };
 
   const handleGuardar = async (id) => {
@@ -220,8 +249,31 @@ export default function ModalDisciplinas({
     }
   };
 
+  const handleEliminar = async (id) => {
+    if (!permisos.editarPrecios) return;
+    setGuardando(id);
+    setFeedback(null);
+    try {
+      const token = localStorage.getItem('token');
+      const res = await fetch(`${API_URL}/disciplinas/${id}`, {
+        method: 'DELETE',
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data?.error || 'Error al desactivar la disciplina');
+      }
+      setDisciplinas((prev) => prev.filter((d) => d.id !== id));
+      setFeedback({ tipo: 'ok', texto: 'Categoría desactivada.' });
+    } catch (err) {
+      setFeedback({ tipo: 'error', texto: err?.message || 'Error al eliminar.' });
+    } finally {
+      setGuardando(null);
+    }
+  };
+
   const handleOverlayClick = (e) => {
-    if (e.target === e.currentTarget && guardando === null) {
+    if (e.target === e.currentTarget && guardando === null && !creando) {
       onClose?.();
     }
   };
@@ -233,7 +285,7 @@ export default function ModalDisciplinas({
       onClick={handleOverlayClick}
       role="dialog"
       aria-modal="true"
-      aria-label="Gestión de Precios por Disciplina"
+      aria-label="Gestión de Disciplinas, Categorías y Gimnasio"
     >
       <div className={styles.container}>
         <div className={styles.topAccent} />
@@ -245,10 +297,10 @@ export default function ModalDisciplinas({
               {nombreClub ? <span className={styles.clubBadge}>{nombreClub}</span> : null}
               <span className={styles.planBadge}>{permisos.etiqueta}</span>
             </div>
-            <h3>Gestión de Precios por Disciplina</h3>
+            <h3>Disciplinas, Categorías y Membresías de Gimnasio</h3>
             <p className={styles.sub}>
               {permisos.editarPrecios
-                ? 'Administrá los aranceles mensuales de cada disciplina'
+                ? 'Creá categorías deportivas, planes de gimnasio y actualizá sus aranceles'
                 : 'Visualización de disciplinas (edición habilitada desde Plan Intermedio)'}
             </p>
           </div>
@@ -256,7 +308,7 @@ export default function ModalDisciplinas({
             type="button"
             onClick={onClose}
             className={styles.closeButton}
-            disabled={guardando !== null}
+            disabled={guardando !== null || creando}
             aria-label="Cerrar modal"
           >
             ✕
@@ -268,7 +320,7 @@ export default function ModalDisciplinas({
             <div className={styles.avisoPlan}>
               <span>
                 Tu institución está en <strong>{permisos.etiqueta}</strong>. Actualizá el plan para
-                editar los precios de disciplinas.
+                crear o editar categorías y precios.
               </span>
               {typeof onSolicitarUpgrade === 'function' && (
                 <button
@@ -280,6 +332,62 @@ export default function ModalDisciplinas({
                 </button>
               )}
             </div>
+          )}
+
+          {permisos.editarPrecios && (
+            <form onSubmit={handleCrearDisciplina} className={styles.formNueva}>
+              <input
+                type="text"
+                placeholder="Disciplina (Ej: Vóley, Gimnasio)"
+                value={nuevaDisc.nombre}
+                onChange={(e) => setNuevaDisc((p) => ({ ...p, nombre: e.target.value }))}
+                disabled={creando}
+                required
+              />
+              <input
+                type="text"
+                placeholder="Rama (Ej: Masculino / Femenino)"
+                value={nuevaDisc.rama}
+                onChange={(e) => setNuevaDisc((p) => ({ ...p, rama: e.target.value }))}
+                disabled={creando}
+              />
+              <input
+                type="text"
+                placeholder="Categoría o Plan Gym (Ej: Sub-18 / Pase Libre)"
+                value={nuevaDisc.categoria || nuevaDisc.plan}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  const esGym = nuevaDisc.nombre.toLowerCase().includes('gimnasio');
+                  setNuevaDisc((p) => ({
+                    ...p,
+                    categoria: esGym ? '' : val,
+                    plan: esGym ? val : '',
+                  }));
+                }}
+                disabled={creando}
+              />
+              <input
+                type="number"
+                min="1"
+                placeholder="Días/sem (opc.)"
+                value={nuevaDisc.limite_semanal}
+                onChange={(e) => setNuevaDisc((p) => ({ ...p, limite_semanal: e.target.value }))}
+                disabled={creando}
+              />
+              <input
+                type="number"
+                min="0"
+                step="any"
+                placeholder="Precio $"
+                value={nuevaDisc.monto}
+                onChange={(e) => setNuevaDisc((p) => ({ ...p, monto: e.target.value }))}
+                disabled={creando}
+                required
+              />
+              <button type="submit" className={styles.btnGuardar} disabled={creando}>
+                {creando ? 'Agregando...' : '+ Agregar'}
+              </button>
+            </form>
           )}
 
           {feedback && (
@@ -300,7 +408,9 @@ export default function ModalDisciplinas({
           {cargandoLista ? (
             <p className={styles.mensajeEstado}>Cargando disciplinas...</p>
           ) : disciplinas.length === 0 ? (
-            <p className={styles.mensajeEstado}>No hay disciplinas registradas.</p>
+            <p className={styles.mensajeEstado}>
+              No hay disciplinas ni planes de gimnasio cargados todavía.
+            </p>
           ) : (
             <div className={styles.scrollTabla}>
               <table className={styles.tabla}>
@@ -309,8 +419,9 @@ export default function ModalDisciplinas({
                     <th>Disciplina</th>
                     <th>Rama</th>
                     <th>Categoría / Plan</th>
+                    <th>Límite sem.</th>
                     <th>Precio mensual</th>
-                    <th className={styles.colAccion}>Acción</th>
+                    <th className={styles.colAccion}>Acciones</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -319,6 +430,7 @@ export default function ModalDisciplinas({
                       <td className={styles.nombreDisc}>{d.nombre}</td>
                       <td>{d.rama || '—'}</td>
                       <td>{d.categoria || d.plan || '—'}</td>
+                      <td>{d.limite_semanal ? `${d.limite_semanal} días` : 'Libre'}</td>
                       <td>
                         <div className={styles.inputGroup}>
                           <span>$</span>
@@ -345,14 +457,20 @@ export default function ModalDisciplinas({
                           className={styles.btnGuardar}
                           onClick={() => handleGuardar(d.id)}
                           disabled={!permisos.editarPrecios || guardando === d.id}
-                          title={
-                            permisos.editarPrecios
-                              ? 'Guardar precio'
-                              : 'Disponible desde Plan Intermedio'
-                          }
                         >
-                          {guardando === d.id ? 'Guardando...' : 'Guardar'}
+                          {guardando === d.id ? '...' : 'Guardar'}
                         </button>
+                        {permisos.editarPrecios && (
+                          <button
+                            type="button"
+                            className={styles.btnCerrar}
+                            onClick={() => handleEliminar(d.id)}
+                            disabled={guardando === d.id}
+                            title="Desactivar categoría"
+                          >
+                            ✕
+                          </button>
+                        )}
                       </td>
                     </tr>
                   ))}
@@ -367,7 +485,7 @@ export default function ModalDisciplinas({
             type="button"
             onClick={onClose}
             className={styles.btnCerrar}
-            disabled={guardando !== null}
+            disabled={guardando !== null || creando}
           >
             Cerrar
           </button>
