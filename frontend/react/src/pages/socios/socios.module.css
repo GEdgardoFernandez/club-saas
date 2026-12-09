@@ -1,0 +1,155 @@
+.page {
+  min-height: 100vh;
+  background-color: #f8fafc;
+  color: #0f172a;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+.topToolbar {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 20px 24px 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.searchSlot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  flex: 1 1 340px;
+}
+
+.contadorSocios {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #475569;
+  background-color: #e2e8f0;
+  padding: 6px 12px;
+  border-radius: 9999px;
+  white-space: nowrap;
+}
+
+.actionsGroup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.btnPrecios,
+.btnProfesor,
+.btnNuevoSocio {
+  border: none;
+  border-radius: 10px;
+  padding: 10px 16px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: opacity 0.15s ease, transform 0.1s ease;
+  white-space: nowrap;
+}
+
+.btnPrecios:hover,
+.btnProfesor:hover,
+.btnNuevoSocio:hover {
+  opacity: 0.92;
+}
+
+.btnPrecios {
+  background-color: #ffffff;
+  color: var(--soc-primary, #0f172a);
+  border: 1px solid #cbd5e1;
+}
+
+.btnProfesor {
+  background-color: var(--soc-secondary, #334155);
+  color: #ffffff;
+}
+
+.btnNuevoSocio {
+  background-color: var(--soc-accent, #16a34a);
+  color: #ffffff;
+}
+
+.btnLocked {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.avisoWrapper {
+  max-width: 1280px;
+  margin: 0 auto 12px;
+  padding: 0 24px;
+}
+
+.avisoPlan {
+  background-color: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #92400e;
+  border-radius: 12px;
+  padding: 12px 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.9rem;
+}
+
+.avisoAcciones {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btnUpgrade {
+  background-color: var(--soc-accent, #16a34a);
+  color: #ffffff;
+  border: none;
+  border-radius: 8px;
+  padding: 6px 12px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btnCerrarAviso {
+  background-color: transparent;
+  color: #92400e;
+  border: 1px solid #f59e0b;
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mainContent {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 8px 24px 40px;
+}
+
+.estadoBox {
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 32px;
+  text-align: center;
+  color: #64748b;
+  font-weight: 600;
+}
+
+.errorBox {
+  background-color: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #b91c1c;
+  border-radius: 12px;
+  padding: 16px 20px;
+  font-weight: 600;
+}

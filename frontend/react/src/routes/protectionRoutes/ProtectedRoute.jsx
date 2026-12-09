@@ -131,13 +131,13 @@ export default function ProtectedRoute({
     rolActual === 'superadmin'
       ? 'AVANZADO'
       : normalizarClavePlan(
-          planProp ||
-            payloadToken?.plan ||
-            club?.plan ||
-            club?.plan_nombre ||
-            localStorage.getItem('plan') ||
-            'AVANZADO'
-        );
+        planProp ||
+        payloadToken?.plan ||
+        club?.plan ||
+        club?.plan_nombre ||
+        localStorage.getItem('plan') ||
+        'AVANZADO'
+      );
 
   const autorizadoPorPlan =
     rolActual === 'superadmin' ||
@@ -225,5 +225,5 @@ export default function ProtectedRoute({
     onSolicitarUpgrade,
   };
 
-  return children ?? <Outlet context={contextOutlet} />;
+  return children ?? <Outlet context={contextoOutlet} />;
 }

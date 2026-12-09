@@ -7,6 +7,7 @@ import os
 from datetime import date
 from flask import Flask, jsonify, request
 from flask_cors import CORS
+from sqlalchemy import func
 from werkzeug.security import check_password_hash, generate_password_hash
 from config.database import db, init_db
 from config.settings import Settings
@@ -19,6 +20,7 @@ from models.usuario import Usuario
 from models.disciplina import Disciplina
 from models.socio import Socio
 from models.cuota import Cuota
+from models.entrada import Entrada
 from models.ingreso import Ingreso
 from models.profesor import Profesor
 from models.asistencia_profesor import AsistenciaProfesor
@@ -33,13 +35,13 @@ def seed_empresa_admin():
     if not email or not password:
         return
 
-    existente = Usuario.query.filter_by(email=email).first()
+    existente = Usuario.query.filter(func.lower(Usuario.email) == email).first()
     if not existente:
         admin_empresa = Usuario(
             nombre=nombre or "Administración Empresa",
             email=email,
             password=generate_password_hash(password),
-            rol="superadmin",
+            rol="SUPERADMIN",
             club_id=None,
             activo=True,
         )
@@ -77,6 +79,7 @@ def create_app():
     from routes.disciplinas import disciplinas_bp
     from routes.usuarios import usuarios_bp
     from routes.pagos import pagos_bp
+    from routes.ventas import ventas_bp
     from routes.finanzas import finanzas_bp
     from routes.asistencia_publica import asistencia_pub_bp
     from controllers.pago_controller import pago_bp
@@ -88,6 +91,7 @@ def create_app():
     app.register_blueprint(disciplinas_bp)
     app.register_blueprint(usuarios_bp)
     app.register_blueprint(pagos_bp)
+    app.register_blueprint(ventas_bp)
     app.register_blueprint(finanzas_bp)
     app.register_blueprint(asistencia_pub_bp)
     app.register_blueprint(pago_bp)
@@ -113,7 +117,7 @@ def create_app():
         if not email or not password:
             return jsonify({"error": "Ingresá email y contraseña"}), 400
 
-        usuario = Usuario.query.filter_by(email=email).first()
+        usuario = Usuario.query.filter(func.lower(Usuario.email) == email).first()
         if not usuario:
             return jsonify({"error": "Credenciales inválidas"}), 401
 

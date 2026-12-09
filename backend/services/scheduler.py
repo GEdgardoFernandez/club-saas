@@ -41,3 +41,7 @@ def iniciar_scheduler(app):
     _scheduler = scheduler
     atexit.register(lambda: scheduler.shutdown(wait=False))
     return scheduler
+
+
+# Alias para compatibilidad con app.py
+init_scheduler = iniciar_scheduler

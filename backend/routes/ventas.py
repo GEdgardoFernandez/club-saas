@@ -1,18 +1,38 @@
-    from datetime import datetime, timezone
+from datetime import datetime, timezone
+from decimal import Decimal
 from flask import Blueprint, request, jsonify, g
 from config.database import db
-from middlewares.auth_middleware import token_required
 from models.club import Club
-from models.socio import Socio
 from models.entrada import Entrada
+from middlewares.auth_middleware import token_required
 
-ventas_bp = Blueprint('ventas', __name__, url_prefix='/ventas')
+ventas_bp = Blueprint('ventas_bp', __name__, url_prefix='/ventas')
 
 
-@ventas_bp.route('', methods=['POST'])
+@ventas_bp.route('/entradas', methods=['GET'])
 @token_required
-def registrar_venta_entrada():
-    """Registra una venta de entradas de boletería aislada por club_id."""
+def listar_entradas():
+    """Lista las ventas de entradas del club autenticado."""
+    try:
+        club_id = g.current_user['club_id']
+        entradas = (
+            Entrada.query
+            .filter_by(club_id=club_id)
+            .order_by(Entrada.id.desc())
+            .limit(200)
+            .all()
+        )
+        return jsonify([e.to_dict() for e in entradas]), 200
+    except Exception as e:
+        db.session.rollback()
+        print(f"❌ Error en GET /ventas/entradas: {e}")
+        return jsonify({"error": "Error interno al obtener las entradas"}), 500
+
+
+@ventas_bp.route('/entradas', methods=['POST'])
+@token_required
+def registrar_venta_entradas():
+    """Registra una venta de entradas en boletería para el club autenticado."""
     try:
         club_id = g.current_user['club_id']
         club = db.session.get(Club, club_id)
@@ -27,41 +47,46 @@ def registrar_venta_entrada():
             }), 403
 
         datos = request.get_json(silent=True) or {}
-        tipo = str(datos.get('tipo') or 'visitante').strip().lower()
-        if tipo not in ('local', 'visitante'):
-            return jsonify({"error": "El tipo de entrada debe ser 'local' o 'visitante'"}), 400
+
+        tipo_evento = str(datos.get('tipo_evento', '')).strip()
+        if not tipo_evento:
+            return jsonify({"error": "El nombre del evento o jornada es obligatorio"}), 400
 
         try:
             cantidad = int(datos.get('cantidad', 1))
-            total = float(datos.get('total', 0))
-        except (TypeError, ValueError):
-            return jsonify({"error": "Cantidad o monto total inválidos"}), 400
+            precio_unitario = Decimal(str(datos.get('precio_unitario', 0)))
+        except Exception:
+            return jsonify({"error": "Cantidad o precio unitario inválido"}), 400
 
-        if cantidad <= 0 or total <= 0:
-            return jsonify({"error": "La cantidad y el total deben ser mayores a cero"}), 400
+        if cantidad < 1 or precio_unitario <= Decimal('0'):
+            return jsonify({"error": "La cantidad debe ser >= 1 y el precio mayor a 0"}), 400
 
-        dni_limpio = str(datos.get('dni') or '').strip() or None
-        socio_id = None
-        if dni_limpio:
-            socio = Socio.query.filter_by(club_id=club_id, dni=dni_limpio).first()
-            if socio:
-                socio_id = socio.id
+        metodo_pago = str(datos.get('metodo_pago', 'EFECTIVO')).strip().upper()
+        if metodo_pago == 'TRANSFERENCIA' and plan == 'BASICO':
+            return jsonify({
+                "error": "El cobro por transferencia requiere Plan Intermedio o superior.",
+                "codigo": "PLAN_INSUFICIENTE"
+            }), 403
+        if metodo_pago == 'MERCADO_PAGO' and plan != 'AVANZADO':
+            return jsonify({
+                "error": "El cobro con Mercado Pago requiere Plan Avanzado.",
+                "codigo": "PLAN_INSUFICIENTE"
+            }), 403
 
-        metodo = str(datos.get('metodo') or datos.get('metodo_pago') or 'EFECTIVO').upper().strip()
-        precio_unitario = round(total / cantidad, 2)
+        monto_total = precio_unitario * Decimal(cantidad)
 
         nueva_entrada = Entrada(
             club_id=club_id,
-            socio_id=socio_id,
-            dni_comprador=dni_limpio,
-            tipo=tipo,
+            tipo_evento=tipo_evento,
             cantidad=cantidad,
             precio_unitario=precio_unitario,
-            precio_total=total,
-            metodo_pago=metodo,
-            estado='APROBADO',
-            registrado_por=g.current_user.get('user_id'),
-            created_at=datetime.now(timezone.utc),
+            monto_total=monto_total,
+            metodo_pago=metodo_pago,
+            estado='PAGADO',
+            comprador_nombre=str(datos.get('comprador_nombre') or '').strip() or None,
+            comprador_dni=str(datos.get('comprador_dni') or '').strip() or None,
+            comprador_email=str(datos.get('comprador_email') or '').strip() or None,
+            fecha_venta=datetime.now(timezone.utc),
         )
 
         db.session.add(nueva_entrada)
@@ -69,28 +94,10 @@ def registrar_venta_entrada():
 
         return jsonify({
             "mensaje": "Venta de entradas registrada con éxito",
-            "venta": nueva_entrada.to_dict()
+            "entrada": nueva_entrada.to_dict(),
         }), 201
 
     except Exception as e:
         db.session.rollback()
-        print(f"❌ Error en POST /ventas: {e}")
+        print(f"❌ Error en POST /ventas/entradas: {e}")
         return jsonify({"error": "Error interno al registrar la venta de entradas"}), 500
-
-
-@ventas_bp.route('', methods=['GET'])
-@token_required
-def listar_ventas_entradas():
-    """Lista las últimas ventas de entradas del club autenticado."""
-    try:
-        club_id = g.current_user['club_id']
-        ventas = (
-            Entrada.query.filter_by(club_id=club_id)
-            .order_by(Entrada.created_at.desc())
-            .limit(100)
-            .all()
-        )
-        return jsonify([v.to_dict() for v in ventas]), 200
-    except Exception as e:
-        print(f"❌ Error en GET /ventas: {e}")
-        return jsonify({"error": "Error interno al listar ventas"}), 500

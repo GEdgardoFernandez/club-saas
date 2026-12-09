@@ -8,7 +8,7 @@ import ModalNuevoSocio from '../../components/ModalNuevoSocio/ModalNuevoSocio';
 import ModalDisciplinas from '../../components/ModalDisciplinas/ModalDisciplinas';
 import ModalCrearProfesor from '../../components/ModalCrearProfesor/ModalCrearProfesor';
 import useModalNuevoProfesor from '../../hooks/useModalNuevoProfesor';
-
+import styles from './socios.module.css';
 const PERMISOS_SOCIOS_POR_PLAN = {
   BASICO: {
     etiqueta: 'Plan Básico',
