@@ -14,9 +14,14 @@ function leerClubActivo() {
 
 function normalizarClub(club, clubActivo = {}) {
   if (!club) return '';
-  const valor =
-    typeof club === 'object' ? club.slug || club.nombre || '' : String(club);
-  const limpio = valor.trim().toLowerCase();
+  if (typeof club === 'object') {
+    if (club.id != null && clubActivo?.id != null && Number(club.id) === Number(clubActivo.id)) {
+      return String(clubActivo.slug || club.slug || club.id).trim().toLowerCase();
+    }
+    const valorObj = club.slug || club.nombre || '';
+    return String(valorObj).trim().toLowerCase();
+  }
+  const limpio = String(club).trim().toLowerCase();
   if (!limpio) return '';
   if (clubActivo?.slug && limpio === String(clubActivo.slug).trim().toLowerCase()) {
     return String(clubActivo.slug).trim().toLowerCase();
@@ -211,9 +216,16 @@ export function useSociosStore({ club: clubProp = null, plan: planProp = null } 
 
     if (filtroClub !== 'TODOS') {
       const clubObjetivo = normalizarClub(filtroClub, clubActivo);
-      resultado = resultado.filter(
-        (s) => normalizarClub(s.club, clubActivo) === clubObjetivo
-      );
+      resultado = resultado.filter((s) => {
+        const clubSocio = normalizarClub(s.club || s.club_slug || s.club_nombre, clubActivo);
+        if (clubSocio) {
+          return clubSocio === clubObjetivo;
+        }
+        if (s.club_id != null && clubActivo?.id != null) {
+          return Number(s.club_id) === Number(clubActivo.id);
+        }
+        return true;
+      });
     }
 
     if (planActivo !== 'BASICO' && filtroDisciplina !== 'TODOS') {

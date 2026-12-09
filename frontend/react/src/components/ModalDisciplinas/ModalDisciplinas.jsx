@@ -1,494 +1,578 @@
-import { useEffect, useMemo, useState } from 'react';
-import styles from './ModalDisciplinas.module.css';
+import { useState, useEffect, useCallback } from 'react';
+import { apiFetch } from '../../services/api';
+import styles from './ModalDisciplinas.module.css'
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
-
-const PERMISOS_DISCIPLINAS_POR_PLAN = {
-  BASICO: {
-    etiqueta: 'Plan Básico',
-    verDisciplinas: true,
-    editarPrecios: false,
-  },
-  INTERMEDIO: {
-    etiqueta: 'Plan Intermedio',
-    verDisciplinas: true,
-    editarPrecios: true,
-  },
-  AVANZADO: {
-    etiqueta: 'Plan Avanzado',
-    verDisciplinas: true,
-    editarPrecios: true,
-  },
-};
-
-function normalizarClavePlan(planRaw) {
-  const clave = String(planRaw || 'AVANZADO')
-    .trim()
-    .toUpperCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '');
-
-  if (['BASIC', 'BASICO', 'INICIAL', 'STARTER'].includes(clave)) return 'BASICO';
-  if (['INTERMEDIO', 'MEDIO', 'PRO', 'PLUS'].includes(clave)) return 'INTERMEDIO';
-  return 'AVANZADO';
-}
-
-function resolverPermisosDisciplinas(club = {}, planProp = null) {
-  const codigo = normalizarClavePlan(
-    planProp || club.plan || club.plan_nombre || club.tipo_plan || 'AVANZADO'
-  );
-  const base =
-    PERMISOS_DISCIPLINAS_POR_PLAN[codigo] || PERMISOS_DISCIPLINAS_POR_PLAN.AVANZADO;
-
-  return {
-    codigo,
-    ...base,
-  };
-}
-
-const NUEVA_DISCIPLINA_INICIAL = {
-  nombre: '',
-  rama: '',
-  categoria: '',
-  plan: '',
-  limite_semanal: '',
-  monto: '',
+const PRESETS_CATEGORIAS = {
+  Fútbol: [
+    { nombre: 'Primera', monto: 0 },
+    { nombre: 'Reserva', monto: 0 },
+    { nombre: 'Cuarta', monto: 12000 },
+    { nombre: 'Cuarta Especial', monto: 12000 },
+    { nombre: 'Quinta', monto: 12000 },
+    { nombre: 'Sexta', monto: 12000 },
+    { nombre: 'Séptima', monto: 10000 },
+    { nombre: 'Octava', monto: 10000 },
+    { nombre: 'Novena', monto: 10000 },
+    { nombre: 'Escuelita', monto: 8000 },
+    { nombre: 'Primera Fem', monto: 0 },
+    { nombre: 'Reserva Fem', monto: 0 },
+  ],
+  Vóley: [
+    { nombre: 'Primera Masc', monto: 12000 },
+    { nombre: 'Primera Fem', monto: 12000 },
+    { nombre: 'Sub-18', monto: 10000 },
+    { nombre: 'Sub-16', monto: 10000 },
+    { nombre: 'Sub-14', monto: 9000 },
+    { nombre: 'Mini Vóley', monto: 7500 },
+  ],
+  Hockey: [
+    { nombre: 'Primera Damas', monto: 12000 },
+    { nombre: 'Intermedia', monto: 12000 },
+    { nombre: 'Quinta', monto: 10000 },
+    { nombre: 'Sexta', monto: 10000 },
+    { nombre: 'Séptima', monto: 9000 },
+    { nombre: 'Escuelita', monto: 7500 },
+  ],
 };
 
 export default function ModalDisciplinas({
   isOpen,
   onClose,
   club = {},
-  plan = null,
-  onSolicitarUpgrade,
+  onDisciplinasActualizadas,
 }) {
-  const [disciplinas, setDisciplinas] = useState([]);
-  const [editando, setEditando] = useState({});
-  const [nuevaDisc, setNuevaDisc] = useState(NUEVA_DISCIPLINA_INICIAL);
-  const [creando, setCreando] = useState(false);
-  const [guardando, setGuardando] = useState(null);
-  const [cargandoLista, setCargandoLista] = useState(false);
-  const [feedback, setFeedback] = useState(null);
+  const [gruposDisciplinas, setGruposDisciplinas] = useState([]);
+  const [cargando, setCargando] = useState(false);
+  const [guardando, setGuardando] = useState(false);
+  const [error, setError] = useState(null);
+  const [mensajeOk, setMensajeOk] = useState(null);
 
-  const permisos = useMemo(
-    () => resolverPermisosDisciplinas(club, plan),
-    [club, plan]
-  );
+  // Formulario de alta de nueva disciplina / nuevas categorías
+  const [nombreDisciplina, setNombreDisciplina] = useState('');
+  const [montoGeneral, setMontoGeneral] = useState('0');
+  const [categoriasBorrador, setCategoriasBorrador] = useState([]);
+  const [nuevaCatNombre, setNuevaCatNombre] = useState('');
+  const [nuevaCatMonto, setNuevaCatMonto] = useState('');
+
+  // Estado de edición individual por cada fila (id de categoría en BD)
+  const [edicionesPorId, setEdicionesPorId] = useState({});
+  const [guardandoId, setGuardandoId] = useState(null);
+
+  // Alta rápida de una categoría extra dentro de una disciplina ya existente
+  const [nuevaCatPorGrupo, setNuevaCatPorGrupo] = useState({});
+
+  const cargarDisciplinas = useCallback(async () => {
+    setCargando(true);
+    setError(null);
+    try {
+      const data = await apiFetch('/disciplinas', { club });
+      const filas = Array.isArray(data) ? data : [];
+
+      const mapa = new Map();
+      const mapaEdiciones = {};
+
+      for (const item of filas) {
+        const nombreNorm = String(item.nombre || '').trim();
+        const clave = nombreNorm.toLowerCase();
+        if (!clave) continue;
+
+        mapaEdiciones[item.id] = {
+          categoria: item.categoria || '',
+          monto: String(item.monto ?? item.precio_mensual ?? 0),
+        };
+
+        if (!mapa.has(clave)) {
+          mapa.set(clave, {
+            nombre: nombreNorm,
+            items: [item],
+          });
+        } else {
+          mapa.get(clave).items.push(item);
+        }
+      }
+
+      setGruposDisciplinas(Array.from(mapa.values()));
+      setEdicionesPorId(mapaEdiciones);
+    } catch (err) {
+      setError(err.message || 'No se pudieron cargar las disciplinas.');
+    } finally {
+      setCargando(false);
+    }
+  }, [club]);
 
   useEffect(() => {
-    if (!isOpen || guardando !== null || creando) return;
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape') onClose?.();
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, guardando, creando, onClose]);
-
-  const cargarDisciplinas = async () => {
-    setCargandoLista(true);
-    try {
-      const token = localStorage.getItem('token');
-      const r = await fetch(`${API_URL}/disciplinas`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-      });
-      const data = await r.json().catch(() => []);
-      if (!r.ok) {
-        throw new Error(data?.error || 'No se pudieron cargar las disciplinas');
-      }
-      const lista = Array.isArray(data) ? data : data?.disciplinas || [];
-      setDisciplinas(lista);
-      const montos = {};
-      lista.forEach((d) => {
-        montos[d.id] = d.monto ?? '';
-      });
-      setEditando(montos);
-    } catch (err) {
-      setFeedback({
-        tipo: 'error',
-        texto: err?.message || 'Error al cargar las disciplinas',
-      });
-    } finally {
-      setCargandoLista(false);
+    if (isOpen) {
+      cargarDisciplinas();
+      setNombreDisciplina('');
+      setMontoGeneral('0');
+      setCategoriasBorrador([]);
+      setNuevaCatNombre('');
+      setNuevaCatMonto('');
+      setError(null);
+      setMensajeOk(null);
     }
+  }, [isOpen, cargarDisciplinas]);
+
+  const agregarCategoriaBorrador = () => {
+    const nom = nuevaCatNombre.trim();
+    if (!nom) return;
+
+    const montoNum =
+      nuevaCatMonto !== '' ? Number(nuevaCatMonto) : Number(montoGeneral || 0);
+
+    setCategoriasBorrador((prev) => {
+      if (prev.some((c) => c.nombre.toLowerCase() === nom.toLowerCase())) {
+        return prev;
+      }
+      return [...prev, { nombre: nom, monto: Math.max(0, montoNum || 0) }];
+    });
+
+    setNuevaCatNombre('');
+    setNuevaCatMonto('');
   };
 
-  useEffect(() => {
-    if (!isOpen) return;
-    setFeedback(null);
-    setNuevaDisc(NUEVA_DISCIPLINA_INICIAL);
-    cargarDisciplinas();
-  }, [isOpen]);
+  const actualizarMontoBorrador = (index, nuevoValor) => {
+    setCategoriasBorrador((prev) =>
+      prev.map((item, idx) =>
+        idx === index
+          ? { ...item, monto: Math.max(0, Number(nuevoValor || 0)) }
+          : item
+      )
+    );
+  };
 
-  if (!isOpen) return null;
-
-  const colorPrimario = club.colorPrimario || club.color_primario || '#0f172a';
-  const colorSecundario = club.colorSecundario || club.color_secundario || '#334155';
-  const colorAcento = club.colorAcento || club.color_acento || '#16a34a';
-  const logoClub = club.logoUrl || club.logo_url || '';
-  const nombreClub = club.nombre || '';
-
-  const estiloTema = {
-    '--disc-primary': colorPrimario,
-    '--disc-secondary': colorSecundario,
-    '--disc-accent': colorAcento,
+  const quitarCategoriaBorrador = (index) => {
+    setCategoriasBorrador((prev) => prev.filter((_, idx) => idx !== index));
   };
 
   const handleCrearDisciplina = async (e) => {
     e.preventDefault();
-    if (!permisos.editarPrecios) {
-      setFeedback({
-        tipo: 'plan',
-        texto: `La carga de categorías y membresías requiere Plan Intermedio o superior (actual: ${permisos.etiqueta}).`,
-      });
+    setError(null);
+    setMensajeOk(null);
+
+    if (!nombreDisciplina.trim()) {
+      setError('Ingresá el nombre de la disciplina (ej. Fútbol, Vóley, Gimnasio).');
       return;
     }
 
-    const nombreLimpio = nuevaDisc.nombre.trim();
-    const montoNum = parseFloat(nuevaDisc.monto);
-    if (!nombreLimpio || Number.isNaN(montoNum) || montoNum < 0) {
-      setFeedback({
-        tipo: 'error',
-        texto: 'Completá el nombre de la disciplina/gimnasio y un monto válido.',
-      });
-      return;
+    const listaFinal = [...categoriasBorrador];
+    if (nuevaCatNombre.trim()) {
+      const nom = nuevaCatNombre.trim();
+      const montoNum =
+        nuevaCatMonto !== '' ? Number(nuevaCatMonto) : Number(montoGeneral || 0);
+      if (!listaFinal.some((c) => c.nombre.toLowerCase() === nom.toLowerCase())) {
+        listaFinal.push({ nombre: nom, monto: Math.max(0, montoNum || 0) });
+      }
     }
 
-    setCreando(true);
-    setFeedback(null);
-
+    setGuardando(true);
     try {
-      const token = localStorage.getItem('token');
-      const res = await fetch(`${API_URL}/disciplinas`, {
+      await apiFetch('/disciplinas', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        club,
+        body: {
+          nombre: nombreDisciplina.trim(),
+          monto: Math.max(0, Number(montoGeneral || 0)),
+          categorias: listaFinal,
         },
-        body: JSON.stringify({
-          nombre: nombreLimpio,
-          rama: nuevaDisc.rama.trim() || null,
-          categoria: nuevaDisc.categoria.trim() || null,
-          plan: nuevaDisc.plan.trim() || null,
-          limite_semanal: nuevaDisc.limite_semanal ? Number(nuevaDisc.limite_semanal) : null,
-          monto: montoNum,
-        }),
       });
 
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error(data?.error || 'Error al crear la disciplina');
-      }
+      setMensajeOk(`Disciplina "${nombreDisciplina.trim()}" guardada con sus aranceles.`);
+      setNombreDisciplina('');
+      setMontoGeneral('0');
+      setCategoriasBorrador([]);
+      setNuevaCatNombre('');
+      setNuevaCatMonto('');
 
-      setNuevaDisc(NUEVA_DISCIPLINA_INICIAL);
       await cargarDisciplinas();
-      setFeedback({
-        tipo: 'ok',
-        texto: 'Disciplina / Membresía agregada correctamente.',
-      });
+      onDisciplinasActualizadas?.();
     } catch (err) {
-      setFeedback({
-        tipo: 'error',
-        texto: err?.message || 'Error al crear la disciplina.',
-      });
+      setError(err.message || 'Error al guardar la disciplina.');
     } finally {
-      setCreando(false);
+      setGuardando(false);
     }
   };
 
-  const handleGuardar = async (id) => {
-    if (!permisos.editarPrecios) {
-      setFeedback({
-        tipo: 'plan',
-        texto: `La modificación de precios requiere Plan Intermedio o superior (actual: ${permisos.etiqueta}).`,
-      });
-      return;
-    }
+  const handleCambioFila = (id, campo, valor) => {
+    setEdicionesPorId((prev) => ({
+      ...prev,
+      [id]: {
+        ...prev[id],
+        [campo]: valor,
+      },
+    }));
+  };
 
-    const montoNum = parseFloat(editando[id]);
+  const handleGuardarFilaIndividual = async (item) => {
+    const edicion = edicionesPorId[item.id];
+    if (!edicion) return;
+
+    const montoNum = Number(edicion.monto);
     if (Number.isNaN(montoNum) || montoNum < 0) {
-      setFeedback({
-        tipo: 'error',
-        texto: 'Ingresá un monto válido mayor o igual a 0.',
-      });
+      setError('El arancel debe ser 0 o un importe positivo.');
       return;
     }
 
-    setGuardando(id);
-    setFeedback(null);
+    setGuardandoId(item.id);
+    setError(null);
+    setMensajeOk(null);
 
     try {
-      const token = localStorage.getItem('token');
-      const res = await fetch(`${API_URL}/disciplinas/${id}`, {
+      await apiFetch(`/disciplinas/${item.id}`, {
         method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        club,
+        body: {
+          categoria: edicion.categoria.trim() || null,
+          monto: montoNum,
         },
-        body: JSON.stringify({ monto: montoNum }),
       });
 
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error(data?.error || 'Error al actualizar el precio');
-      }
-
-      setDisciplinas((prev) =>
-        prev.map((d) => (d.id === id ? { ...d, monto: montoNum } : d))
+      setMensajeOk(
+        `Actualizado: ${item.nombre}${
+          edicion.categoria ? ` - ${edicion.categoria}` : ''
+        } ($${montoNum.toLocaleString('es-AR')})`
       );
-      setFeedback({
-        tipo: 'ok',
-        texto: 'Precio actualizado correctamente.',
-      });
+      await cargarDisciplinas();
+      onDisciplinasActualizadas?.();
     } catch (err) {
-      setFeedback({
-        tipo: 'error',
-        texto: err?.message || 'Error al actualizar el precio.',
-      });
+      setError(err.message || 'No se pudo actualizar el arancel.');
     } finally {
-      setGuardando(null);
+      setGuardandoId(null);
     }
   };
 
-  const handleEliminar = async (id) => {
-    if (!permisos.editarPrecios) return;
-    setGuardando(id);
-    setFeedback(null);
+  const handleDesactivarFila = async (item) => {
+    setGuardandoId(item.id);
+    setError(null);
+    setMensajeOk(null);
     try {
-      const token = localStorage.getItem('token');
-      const res = await fetch(`${API_URL}/disciplinas/${id}`, {
+      await apiFetch(`/disciplinas/${item.id}`, {
         method: 'DELETE',
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        club,
       });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error(data?.error || 'Error al desactivar la disciplina');
-      }
-      setDisciplinas((prev) => prev.filter((d) => d.id !== id));
-      setFeedback({ tipo: 'ok', texto: 'Categoría desactivada.' });
+      setMensajeOk(
+        `Categoría "${item.categoria || item.nombre}" eliminada del listado activo.`
+      );
+      await cargarDisciplinas();
+      onDisciplinasActualizadas?.();
     } catch (err) {
-      setFeedback({ tipo: 'error', texto: err?.message || 'Error al eliminar.' });
+      setError(err.message || 'No se pudo eliminar la categoría.');
     } finally {
-      setGuardando(null);
+      setGuardandoId(null);
     }
   };
 
-  const handleOverlayClick = (e) => {
-    if (e.target === e.currentTarget && guardando === null && !creando) {
-      onClose?.();
+  const handleAgregarCategoriaAGrupo = async (nombreGrupo) => {
+    const draft = nuevaCatPorGrupo[nombreGrupo] || {};
+    const catNombre = String(draft.categoria || '').trim();
+    const catMonto = Number(draft.monto || 0);
+
+    if (!catNombre) {
+      setError('Ingresá el nombre de la nueva categoría.');
+      return;
+    }
+
+    setGuardando(true);
+    setError(null);
+    setMensajeOk(null);
+    try {
+      await apiFetch('/disciplinas', {
+        method: 'POST',
+        club,
+        body: {
+          nombre: nombreGrupo,
+          categoria: catNombre,
+          monto: Math.max(0, catMonto),
+        },
+      });
+
+      setNuevaCatPorGrupo((prev) => ({
+        ...prev,
+        [nombreGrupo]: { categoria: '', monto: '' },
+      }));
+      setMensajeOk(`Categoría "${catNombre}" agregada a ${nombreGrupo}.`);
+      await cargarDisciplinas();
+      onDisciplinasActualizadas?.();
+    } catch (err) {
+      setError(err.message || 'No se pudo agregar la categoría.');
+    } finally {
+      setGuardando(false);
     }
   };
+
+  if (!isOpen) return null;
 
   return (
-    <div
-      className={styles.overlay}
-      style={estiloTema}
-      onClick={handleOverlayClick}
-      role="dialog"
-      aria-modal="true"
-      aria-label="Gestión de Disciplinas, Categorías y Gimnasio"
-    >
-      <div className={styles.container}>
-        <div className={styles.topAccent} />
-
+    <div className={styles.overlay} onClick={onClose}>
+      <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
         <div className={styles.header}>
           <div>
-            <div className={styles.headerMeta}>
-              {logoClub ? <img src={logoClub} alt="" className={styles.clubLogo} /> : null}
-              {nombreClub ? <span className={styles.clubBadge}>{nombreClub}</span> : null}
-              <span className={styles.planBadge}>{permisos.etiqueta}</span>
-            </div>
-            <h3>Disciplinas, Categorías y Membresías de Gimnasio</h3>
+            <h3>Disciplinas, Categorías y Aranceles</h3>
             <p className={styles.sub}>
-              {permisos.editarPrecios
-                ? 'Creá categorías deportivas, planes de gimnasio y actualizá sus aranceles'
-                : 'Visualización de disciplinas (edición habilitada desde Plan Intermedio)'}
+              Configurá el precio mensual de cada categoría por separado (usá $0 para categorías sin cuota como Primera o Reserva)
             </p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className={styles.closeButton}
-            disabled={guardando !== null || creando}
-            aria-label="Cerrar modal"
-          >
+          <button type="button" className={styles.btnClose} onClick={onClose}>
             ✕
           </button>
         </div>
 
-        <div className={styles.body}>
-          {!permisos.editarPrecios && (
-            <div className={styles.avisoPlan}>
-              <span>
-                Tu institución está en <strong>{permisos.etiqueta}</strong>. Actualizá el plan para
-                crear o editar categorías y precios.
-              </span>
-              {typeof onSolicitarUpgrade === 'function' && (
-                <button
-                  type="button"
-                  className={styles.btnUpgrade}
-                  onClick={() => onSolicitarUpgrade(permisos.codigo)}
-                >
-                  Mejorar plan
-                </button>
-              )}
-            </div>
-          )}
+        {error && <div className={styles.errorBox}>{error}</div>}
+        {mensajeOk && <div className={styles.okBox}>{mensajeOk}</div>}
 
-          {permisos.editarPrecios && (
-            <form onSubmit={handleCrearDisciplina} className={styles.formNueva}>
+        {/* FORMULARIO PARA AGREGAR NUEVA DISCIPLINA */}
+        <form onSubmit={handleCrearDisciplina} className={styles.form}>
+          <div className={styles.rowInputs}>
+            <div className={styles.field}>
+              <label>Nueva Disciplina *</label>
               <input
                 type="text"
-                placeholder="Disciplina (Ej: Vóley, Gimnasio)"
-                value={nuevaDisc.nombre}
-                onChange={(e) => setNuevaDisc((p) => ({ ...p, nombre: e.target.value }))}
-                disabled={creando}
-                required
+                placeholder="Ej: Fútbol, Hockey, Vóley, Gimnasio..."
+                value={nombreDisciplina}
+                onChange={(e) => setNombreDisciplina(e.target.value)}
               />
-              <input
-                type="text"
-                placeholder="Rama (Ej: Masculino / Femenino)"
-                value={nuevaDisc.rama}
-                onChange={(e) => setNuevaDisc((p) => ({ ...p, rama: e.target.value }))}
-                disabled={creando}
-              />
-              <input
-                type="text"
-                placeholder="Categoría o Plan Gym (Ej: Sub-18 / Pase Libre)"
-                value={nuevaDisc.categoria || nuevaDisc.plan}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  const esGym = nuevaDisc.nombre.toLowerCase().includes('gimnasio');
-                  setNuevaDisc((p) => ({
-                    ...p,
-                    categoria: esGym ? '' : val,
-                    plan: esGym ? val : '',
-                  }));
-                }}
-                disabled={creando}
-              />
+            </div>
+
+            <div className={styles.fieldPrecio}>
+              <label>Arancel base ($)</label>
               <input
                 type="number"
-                min="1"
-                placeholder="Días/sem (opc.)"
-                value={nuevaDisc.limite_semanal}
-                onChange={(e) => setNuevaDisc((p) => ({ ...p, limite_semanal: e.target.value }))}
-                disabled={creando}
+                min="0"
+                step="100"
+                placeholder="0"
+                value={montoGeneral}
+                onChange={(e) => setMontoGeneral(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className={styles.presetsRow}>
+            <span>Plantillas con aranceles sugeridos:</span>
+            {Object.entries(PRESETS_CATEGORIAS).map(([deporte, lista]) => (
+              <button
+                key={deporte}
+                type="button"
+                className={styles.btnPreset}
+                onClick={() => {
+                  if (!nombreDisciplina.trim()) setNombreDisciplina(deporte);
+                  setCategoriasBorrador(lista.map((x) => ({ ...x })));
+                }}
+              >
+                Cargar {deporte}
+              </button>
+            ))}
+          </div>
+
+          <div className={styles.field}>
+            <label>Agregar categoría con su cuota individual</label>
+            <div className={styles.catInputRow}>
+              <input
+                type="text"
+                placeholder="Categoría (ej: Primera, Séptima, Escuelita...)"
+                value={nuevaCatNombre}
+                onChange={(e) => setNuevaCatNombre(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    agregarCategoriaBorrador();
+                  }
+                }}
               />
               <input
                 type="number"
                 min="0"
-                step="any"
-                placeholder="Precio $"
-                value={nuevaDisc.monto}
-                onChange={(e) => setNuevaDisc((p) => ({ ...p, monto: e.target.value }))}
-                disabled={creando}
-                required
+                step="100"
+                placeholder="Cuota ($)"
+                style={{ maxWidth: '130px' }}
+                value={nuevaCatMonto}
+                onChange={(e) => setNuevaCatMonto(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    agregarCategoriaBorrador();
+                  }
+                }}
               />
-              <button type="submit" className={styles.btnGuardar} disabled={creando}>
-                {creando ? 'Agregando...' : '+ Agregar'}
+              <button
+                type="button"
+                className={styles.btnAddCat}
+                onClick={agregarCategoriaBorrador}
+              >
+                + Agregar
               </button>
-            </form>
-          )}
+            </div>
+          </div>
 
-          {feedback && (
-            <div
-              role="status"
-              className={`${styles.feedback} ${
-                feedback.tipo === 'ok'
-                  ? styles.feedbackOk
-                  : feedback.tipo === 'plan'
-                  ? styles.feedbackPlan
-                  : styles.feedbackError
-              }`}
-            >
-              {feedback.texto}
+          {categoriasBorrador.length > 0 && (
+            <div className={styles.borradorTabla}>
+              {categoriasBorrador.map((cat, idx) => (
+                <div key={`${cat.nombre}-${idx}`} className={styles.borradorFila}>
+                  <span className={styles.borradorNombre}>{cat.nombre}</span>
+                  <div className={styles.borradorPrecioBox}>
+                    <span>$</span>
+                    <input
+                      type="number"
+                      min="0"
+                      step="100"
+                      value={cat.monto}
+                      onChange={(e) => actualizarMontoBorrador(idx, e.target.value)}
+                    />
+                    {Number(cat.monto) === 0 && (
+                      <small className={styles.tagSinCargo}>Sin cuota</small>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    className={styles.btnQuitarMini}
+                    onClick={() => quitarCategoriaBorrador(idx)}
+                    title="Quitar categoría"
+                  >
+                    ✕
+                  </button>
+                </div>
+              ))}
             </div>
           )}
 
-          {cargandoLista ? (
-            <p className={styles.mensajeEstado}>Cargando disciplinas...</p>
-          ) : disciplinas.length === 0 ? (
-            <p className={styles.mensajeEstado}>
-              No hay disciplinas ni planes de gimnasio cargados todavía.
+          <div className={styles.formActions}>
+            <button type="submit" className={styles.btnSave} disabled={guardando}>
+              {guardando ? 'Guardando...' : '+ Guardar Disciplina y Categorías'}
+            </button>
+          </div>
+        </form>
+
+        {/* LISTADO EDITABLE CATEGORÍA POR CATEGORÍA */}
+        <div className={styles.listaSection}>
+          <h4>Aranceles vigentes por disciplina y categoría</h4>
+          {cargando ? (
+            <p className={styles.muted}>Cargando disciplinas...</p>
+          ) : gruposDisciplinas.length === 0 ? (
+            <p className={styles.muted}>
+              Aún no hay disciplinas configuradas. Creá una arriba para empezar.
             </p>
           ) : (
-            <div className={styles.scrollTabla}>
-              <table className={styles.tabla}>
-                <thead>
-                  <tr>
-                    <th>Disciplina</th>
-                    <th>Rama</th>
-                    <th>Categoría / Plan</th>
-                    <th>Límite sem.</th>
-                    <th>Precio mensual</th>
-                    <th className={styles.colAccion}>Acciones</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {disciplinas.map((d) => (
-                    <tr key={d.id}>
-                      <td className={styles.nombreDisc}>{d.nombre}</td>
-                      <td>{d.rama || '—'}</td>
-                      <td>{d.categoria || d.plan || '—'}</td>
-                      <td>{d.limite_semanal ? `${d.limite_semanal} días` : 'Libre'}</td>
-                      <td>
-                        <div className={styles.inputGroup}>
-                          <span>$</span>
-                          <input
-                            type="number"
-                            min="0"
-                            step="any"
-                            aria-label={`Precio mensual de ${d.nombre}`}
-                            value={editando[d.id] ?? ''}
-                            disabled={!permisos.editarPrecios || guardando === d.id}
-                            onChange={(e) =>
-                              setEditando((prev) => ({
-                                ...prev,
-                                [d.id]: e.target.value,
-                              }))
-                            }
-                            className={styles.inputMonto}
-                          />
-                        </div>
-                      </td>
-                      <td className={styles.colAccion}>
-                        <button
-                          type="button"
-                          className={styles.btnGuardar}
-                          onClick={() => handleGuardar(d.id)}
-                          disabled={!permisos.editarPrecios || guardando === d.id}
-                        >
-                          {guardando === d.id ? '...' : 'Guardar'}
-                        </button>
-                        {permisos.editarPrecios && (
-                          <button
-                            type="button"
-                            className={styles.btnCerrar}
-                            onClick={() => handleEliminar(d.id)}
-                            disabled={guardando === d.id}
-                            title="Desactivar categoría"
-                          >
-                            ✕
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className={styles.gruposWrapper}>
+              {gruposDisciplinas.map((grupo) => {
+                const draftGrupo = nuevaCatPorGrupo[grupo.nombre] || {
+                  categoria: '',
+                  monto: '',
+                };
+
+                return (
+                  <div key={grupo.nombre} className={styles.grupoCard}>
+                    <div className={styles.grupoHeader}>
+                      <strong>{grupo.nombre}</strong>
+                      <span>{grupo.items.length} categoría(s)</span>
+                    </div>
+
+                    <div className={styles.filasCategorias}>
+                      {grupo.items.map((item) => {
+                        const ed = edicionesPorId[item.id] || {
+                          categoria: item.categoria || '',
+                          monto: String(item.monto ?? 0),
+                        };
+                        const esSinCargo = Number(ed.monto || 0) === 0;
+
+                        return (
+                          <div key={item.id} className={styles.categoriaRow}>
+                            <input
+                              type="text"
+                              className={styles.inputCatNombre}
+                              value={ed.categoria}
+                              placeholder="General"
+                              onChange={(e) =>
+                                handleCambioFila(item.id, 'categoria', e.target.value)
+                              }
+                            />
+
+                            <div className={styles.inputMontoWrapper}>
+                              <span>$</span>
+                              <input
+                                type="number"
+                                min="0"
+                                step="100"
+                                className={styles.inputCatMonto}
+                                value={ed.monto}
+                                onChange={(e) =>
+                                  handleCambioFila(item.id, 'monto', e.target.value)
+                                }
+                              />
+                              {esSinCargo && (
+                                <span className={styles.badgeGratis}>Exento ($0)</span>
+                              )}
+                            </div>
+
+                            <div className={styles.rowAcciones}>
+                              <button
+                                type="button"
+                                className={styles.btnGuardarFila}
+                                disabled={guardandoId === item.id}
+                                onClick={() => handleGuardarFilaIndividual(item)}
+                              >
+                                {guardandoId === item.id ? '...' : 'Guardar'}
+                              </button>
+                              <button
+                                type="button"
+                                className={styles.btnEliminarFila}
+                                disabled={guardandoId === item.id}
+                                onClick={() => handleDesactivarFila(item)}
+                                title="Eliminar categoría"
+                              >
+                                🗑️
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Agregar una categoría más a esta disciplina */}
+                    <div className={styles.agregarExtraRow}>
+                      <input
+                        type="text"
+                        placeholder={`Nueva categoría en ${grupo.nombre}...`}
+                        value={draftGrupo.categoria}
+                        onChange={(e) =>
+                          setNuevaCatPorGrupo((prev) => ({
+                            ...prev,
+                            [grupo.nombre]: {
+                              ...draftGrupo,
+                              categoria: e.target.value,
+                            },
+                          }))
+                        }
+                      />
+                      <input
+                        type="number"
+                        min="0"
+                        step="100"
+                        placeholder="Cuota ($)"
+                        style={{ maxWidth: '120px' }}
+                        value={draftGrupo.monto}
+                        onChange={(e) =>
+                          setNuevaCatPorGrupo((prev) => ({
+                            ...prev,
+                            [grupo.nombre]: {
+                              ...draftGrupo,
+                              monto: e.target.value,
+                            },
+                          }))
+                        }
+                      />
+                      <button
+                        type="button"
+                        className={styles.btnAddExtra}
+                        disabled={guardando}
+                        onClick={() => handleAgregarCategoriaAGrupo(grupo.nombre)}
+                      >
+                        + Sumar
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           )}
-        </div>
-
-        <div className={styles.footer}>
-          <button
-            type="button"
-            onClick={onClose}
-            className={styles.btnCerrar}
-            disabled={guardando !== null || creando}
-          >
-            Cerrar
-          </button>
         </div>
       </div>
     </div>

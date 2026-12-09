@@ -1,7 +1,8 @@
-import { useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useFinanzasStore } from '../../store/useFinanzasStore';
 import PanelFinanzas from '../../components/finanzas/PanelFinanzas';
 import Navbar from '../../components/navBar/navBar';
+import ModalCobrarCuota from '../../components/ModalCobrarCuota/ModalCobrarCuota';
 
 function obtenerClubGuardado() {
   try {
@@ -78,6 +79,9 @@ export default function Finanzas({
   plan: planProp = null,
   onSolicitarUpgrade,
 }) {
+  const [modalCobrarAbierto, setModalCobrarAbierto] = useState(false);
+  const [dniParaCobrar, setDniParaCobrar] = useState('');
+
   const club = useMemo(() => {
     if (clubProp && typeof clubProp === 'object') return clubProp;
     return obtenerClubGuardado();
@@ -101,6 +105,7 @@ export default function Finanzas({
     detalle,
     cargandoDetalle,
     errorDetalle,
+    refrescarTodo,
   } = useFinanzasStore();
 
   useEffect(() => {
@@ -112,6 +117,16 @@ export default function Finanzas({
       setClubSeleccionado(club.slug);
     }
   }, [club?.slug, clubSeleccionado, setClubSeleccionado]);
+
+  const abrirModalCobro = useCallback((dniSocio = '') => {
+    setDniParaCobrar(dniSocio ? String(dniSocio).trim() : '');
+    setModalCobrarAbierto(true);
+  }, []);
+
+  const cerrarModalCobro = useCallback(() => {
+    setModalCobrarAbierto(false);
+    setDniParaCobrar('');
+  }, []);
 
   const colorPrimario = club.colorPrimario || club.color_primario || '#0f172a';
   const colorSecundario = club.colorSecundario || club.color_secundario || '#334155';
@@ -142,6 +157,25 @@ export default function Finanzas({
     flexWrap: 'wrap',
     gap: '12px',
     marginBottom: '24px',
+  };
+
+  const estiloAccionesHeader = {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '12px',
+    flexWrap: 'wrap',
+  };
+
+  const estiloBtnCobrar = {
+    backgroundColor: '#16a34a',
+    color: '#ffffff',
+    border: 'none',
+    borderRadius: '10px',
+    padding: '10px 18px',
+    fontSize: '0.88rem',
+    fontWeight: 700,
+    cursor: 'pointer',
+    boxShadow: '0 2px 8px rgba(22, 163, 74, 0.25)',
   };
 
   const estiloTitulo = {
@@ -217,7 +251,19 @@ export default function Finanzas({
               Control de ingresos, cuotas y balances de {nombreClub}
             </p>
           </div>
-          <span style={estiloBadgePlan}>{permiso.etiqueta}</span>
+
+          <div style={estiloAccionesHeader}>
+            {permiso.permitido && (
+              <button
+                type="button"
+                style={estiloBtnCobrar}
+                onClick={() => abrirModalCobro('')}
+              >
+                $ Cobrar cuota
+              </button>
+            )}
+            <span style={estiloBadgePlan}>{permiso.etiqueta}</span>
+          </div>
         </div>
 
         {!permiso.permitido ? (
@@ -267,9 +313,25 @@ export default function Finanzas({
             detalle={detalle}
             cargandoDetalle={cargandoDetalle}
             errorDetalle={errorDetalle}
+            onAbrirCobro={abrirModalCobro}
           />
         )}
       </div>
+
+      <ModalCobrarCuota
+        isOpen={modalCobrarAbierto}
+        dniInicial={dniParaCobrar}
+        onClose={cerrarModalCobro}
+        onPagoRegistrado={() => {
+          cerrarModalCobro();
+          if (typeof refrescarTodo === 'function') {
+            refrescarTodo();
+          }
+        }}
+        club={club}
+        plan={permiso.codigo}
+        onSolicitarUpgrade={onSolicitarUpgrade}
+      />
     </div>
   );
 }

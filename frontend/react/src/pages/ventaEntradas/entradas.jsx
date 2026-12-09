@@ -115,8 +115,6 @@ const Entradas = ({
 
   const resetearFlujo = () => {
     setTipo(null);
-    setDni('');
-    setCantidad(1);
     setMensajeEstado(null);
   };
 
@@ -125,6 +123,13 @@ const Entradas = ({
     const res = await verificarSocio();
     if (res && !res.exito && res.mensaje) {
       setMensajeEstado({ tipo: 'error', texto: res.mensaje });
+    }
+  };
+
+  const handleInputKeyDown = (e) => {
+    if (e.key === 'Enter' && tipo === 'local' && !datosSocio && dni.trim()) {
+      e.preventDefault();
+      handleVerificar();
     }
   };
 
@@ -163,6 +168,20 @@ const Entradas = ({
         </div>
 
         <div className={styles.card}>
+          {mensajeEstado && !tipo && (
+            <div
+              role="status"
+              style={{ marginBottom: '1rem' }}
+              className={`${styles.feedback} ${
+                mensajeEstado.tipo === 'ok'
+                  ? styles.feedbackOk
+                  : styles.feedbackError
+              }`}
+            >
+              {mensajeEstado.texto}
+            </div>
+          )}
+
           {!permiso.permitido ? (
             <div className={styles.avisoPlan} role="status">
               <p className={styles.avisoTexto}>
@@ -234,17 +253,18 @@ const Entradas = ({
               )}
 
               <label htmlFor="entrada-identificador" className={styles.label}>
-                {tipo === 'local' ? 'DNI del Socio' : 'Nombre del Visitante'}
+                {tipo === 'local' ? 'DNI del Socio' : 'Nombre o DNI del Visitante'}
               </label>
               <input
                 id="entrada-identificador"
                 type="text"
                 className={styles.input}
                 placeholder={
-                  tipo === 'local' ? 'Ingresá el DNI del socio' : 'Nombre del visitante'
+                  tipo === 'local' ? 'Ingresá el DNI del socio' : 'Nombre o DNI del visitante'
                 }
                 value={dni}
                 onChange={(e) => setDni(e.target.value)}
+                onKeyDown={handleInputKeyDown}
                 disabled={loading}
               />
 
@@ -297,7 +317,7 @@ const Entradas = ({
                       type="button"
                       className={`${styles.btn} ${styles.btnConfirmar}`}
                       onClick={() => handlePagar('efectivo')}
-                      disabled={loading}
+                      disabled={loading || !dni.trim()}
                     >
                       {loading ? 'Procesando...' : 'Imprimir Ticket (Efectivo)'}
                     </button>
@@ -307,7 +327,7 @@ const Entradas = ({
                         type="button"
                         className={`${styles.btn} ${styles.btnTransferencia}`}
                         onClick={() => handlePagar('transferencia')}
-                        disabled={loading}
+                        disabled={loading || !dni.trim()}
                       >
                         {loading ? 'Procesando...' : 'Transferencia'}
                       </button>

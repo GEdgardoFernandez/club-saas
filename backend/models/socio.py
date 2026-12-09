@@ -75,6 +75,8 @@ class Socio(db.Model):
         return {
             "id": self.id,
             "club_id": self.club_id,
+            "club": self.club.slug if self.club else None,
+            "club_nombre": self.club.nombre if self.club else None,
             "numero_socio": self.numero_socio,
             "nombre": self.nombre,
             "apellido": self.apellido or "",

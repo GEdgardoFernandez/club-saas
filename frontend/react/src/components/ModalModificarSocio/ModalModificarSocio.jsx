@@ -101,6 +101,11 @@ export default function ModalModificarSocio({
   plan = null,
   onSolicitarUpgrade,
 }) {
+  const funciones = useMemo(
+    () => resolverFuncionesModificar(club, plan),
+    [club, plan]
+  );
+
   const {
     nombre,
     setNombre,
@@ -112,8 +117,8 @@ export default function ModalModificarSocio({
     setEmail,
     telefono,
     setTelefono,
-    categoria,
-    setCategoria,
+    tipoSocio,
+    setTipoSocio,
     foto,
     setFoto,
     estado,
@@ -125,6 +130,7 @@ export default function ModalModificarSocio({
     aptoComportamiento,
     setAptoComportamiento,
     enviando,
+    error,
     handleGuardar,
     club: clubHook,
     setClub,
@@ -133,19 +139,20 @@ export default function ModalModificarSocio({
     rama,
     handleCambiarRama,
     disciplinaId,
-    setDisciplinaId,
-    opcionesVoleyFiltradas,
-    opcionesNewcom,
-    opcionesGimnasio,
-  } = useModalModificarSocio({ socio, onClose, onSocioActualizado });
+    handleSeleccionarCategoriaId,
+    disciplinasDisponibles,
+    ramasDisponibles,
+    opcionesCategorias,
+  } = useModalModificarSocio({
+    socio,
+    onClose,
+    onSocioActualizado,
+    clubConfig: club,
+    plan: funciones.codigo,
+  });
 
   const webcamRef = useRef(null);
   const [camaraEncendida, setCamaraEncendida] = useState(false);
-
-  const funciones = useMemo(
-    () => resolverFuncionesModificar(club, plan),
-    [club, plan]
-  );
 
   useEffect(() => {
     if (!socio) return;
@@ -217,10 +224,6 @@ export default function ModalModificarSocio({
     '--mod-accent': colorAcento,
   };
 
-  const voleyLista = Array.isArray(opcionesVoleyFiltradas) ? opcionesVoleyFiltradas : [];
-  const newcomLista = Array.isArray(opcionesNewcom) ? opcionesNewcom : [];
-  const gimnasioLista = Array.isArray(opcionesGimnasio) ? opcionesGimnasio : [];
-
   return (
     <div
       className={styles.backdrop}
@@ -257,6 +260,12 @@ export default function ModalModificarSocio({
         </div>
 
         <div className={styles.formScrollContainer}>
+          {error && (
+            <div className={styles.avisoPlan} role="alert">
+              <span>{error}</span>
+            </div>
+          )}
+
           <div className={styles.rowDoble}>
             <div className={styles.formGroup}>
               <label htmlFor="mod-nombre">Nombre(s)</label>
@@ -327,11 +336,11 @@ export default function ModalModificarSocio({
             />
           </div>
 
-          {/* Disciplinas y variantes según plan */}
+          {/* Disciplinas y categorías dinámicas según el catálogo del club */}
           {funciones.multidisciplina ? (
             <>
               <div className={styles.formGroup}>
-                <label htmlFor="mod-disciplina">Disciplina</label>
+                <label htmlFor="mod-disciplina">Disciplina / Actividad</label>
                 <select
                   id="mod-disciplina"
                   className={styles.selectInput}
@@ -339,86 +348,64 @@ export default function ModalModificarSocio({
                   onChange={(e) => handleCambiarDisciplina(e.target.value)}
                   disabled={enviando}
                 >
-                  <option value="">-- Sin disciplina --</option>
-                  <option value="Vóley">Vóley</option>
-                  <option value="Newcom">Newcom</option>
-                  <option value="Gimnasio">Gimnasio</option>
+                  <option value="">-- Sin disciplina asignada --</option>
+                  {disciplinasDisponibles.map((dep) => (
+                    <option key={dep} value={dep}>
+                      {dep}
+                    </option>
+                  ))}
                 </select>
               </div>
 
-              {disciplina === 'Vóley' && (
-                <div className={styles.rowDoble}>
-                  <div className={styles.formGroup}>
-                    <label htmlFor="mod-rama">Rama</label>
-                    <select
-                      id="mod-rama"
-                      className={styles.selectInput}
-                      value={rama}
-                      onChange={(e) => handleCambiarRama(e.target.value)}
-                      disabled={enviando}
-                    >
-                      <option value="Masculino">Masculino</option>
-                      <option value="Femenino">Femenino</option>
-                    </select>
-                  </div>
+              {disciplina && (ramasDisponibles.length > 0 || opcionesCategorias.length > 0) && (
+                <div className={ramasDisponibles.length > 0 ? styles.rowDoble : styles.formGroup}>
+                  {ramasDisponibles.length > 0 && (
+                    <div className={styles.formGroup}>
+                      <label htmlFor="mod-rama">Rama</label>
+                      <select
+                        id="mod-rama"
+                        className={styles.selectInput}
+                        value={rama}
+                        onChange={(e) => handleCambiarRama(e.target.value)}
+                        disabled={enviando}
+                      >
+                        <option value="">-- Seleccionar Rama --</option>
+                        {ramasDisponibles.map((r) => (
+                          <option key={r} value={r}>
+                            {r}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
 
-                  <div className={styles.formGroup}>
-                    <label htmlFor="mod-cat-voley">Categoría Vóley</label>
-                    <select
-                      id="mod-cat-voley"
-                      className={styles.selectInput}
-                      value={disciplinaId}
-                      onChange={(e) => setDisciplinaId(Number(e.target.value))}
-                      disabled={enviando}
-                    >
-                      <option value="">-- Seleccionar Categoría --</option>
-                      {voleyLista.map((d) => (
-                        <option key={d.id} value={d.id}>
-                          {d.categoria} (${d.monto})
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-              )}
-
-              {disciplina === 'Newcom' && (
-                <div className={styles.formGroup}>
-                  <label htmlFor="mod-cat-newcom">Categoría Newcom</label>
-                  <select
-                    id="mod-cat-newcom"
-                    className={styles.selectInput}
-                    value={disciplinaId}
-                    onChange={(e) => setDisciplinaId(Number(e.target.value))}
-                    disabled={enviando}
-                  >
-                    <option value="">-- Seleccionar Opción --</option>
-                    {newcomLista.map((d) => (
-                      <option key={d.id} value={d.id}>
-                        {d.categoria} (${d.monto})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
-
-              {disciplina === 'Gimnasio' && (
-                <div className={styles.formGroup}>
-                  <label htmlFor="mod-plan-gimnasio">Plan Gimnasio</label>
-                  <select
-                    id="mod-plan-gimnasio"
-                    className={styles.selectInput}
-                    value={disciplinaId}
-                    onChange={(e) => setDisciplinaId(Number(e.target.value))}
-                    disabled={enviando}
-                  >
-                    <option value="">-- Seleccionar Plan --</option>
-                    {gimnasioLista.map((d) => (
-                      <option key={d.id} value={d.id}>
-                        {d.plan} (${d.monto})
-                      </option>
-                    ))}
-                  </select>
+                  {opcionesCategorias.length > 0 && (
+                    <div className={styles.formGroup}>
+                      <label htmlFor="mod-cat-deportiva">Categoría / Arancel</label>
+                      <select
+                        id="mod-cat-deportiva"
+                        className={styles.selectInput}
+                        value={disciplinaId}
+                        onChange={(e) => handleSeleccionarCategoriaId(e.target.value)}
+                        disabled={enviando}
+                      >
+                        <option value="">-- Seleccionar Categoría --</option>
+                        {opcionesCategorias.map((d) => {
+                          const etiquetaCat = d.categoria || d.plan || 'General';
+                          const montoNum = Number(d.monto ?? d.precio_mensual ?? 0);
+                          const textoPrecio =
+                            montoNum === 0
+                              ? 'Exento ($0)'
+                              : `$${montoNum.toLocaleString('es-AR')}/mes`;
+                          return (
+                            <option key={d.id} value={d.id}>
+                              {etiquetaCat} — {textoPrecio}
+                            </option>
+                          );
+                        })}
+                      </select>
+                    </div>
+                  )}
                 </div>
               )}
             </>
@@ -441,18 +428,19 @@ export default function ModalModificarSocio({
           )}
 
           <div className={styles.formGroup}>
-            <label htmlFor="mod-categoria">Categoría de Socio</label>
+            <label htmlFor="mod-tipo-socio">Condición / Tipo de Socio</label>
             <select
-              id="mod-categoria"
+              id="mod-tipo-socio"
               className={styles.selectInput}
-              value={categoria}
-              onChange={(e) => setCategoria(e.target.value)}
+              value={tipoSocio}
+              onChange={(e) => setTipoSocio(e.target.value)}
               disabled={enviando}
             >
-              <option value="GENERAL">General / Activo</option>
+              <option value="REGULAR">Activo / Regular</option>
               <option value="CADETE">Cadete</option>
+              <option value="MENOR">Menor / Infantil</option>
               <option value="VITALICIO">Vitalicio</option>
-              <option value="MENOR">Menor</option>
+              <option value="BECADO">Becado / Plantel Superior</option>
             </select>
           </div>
 

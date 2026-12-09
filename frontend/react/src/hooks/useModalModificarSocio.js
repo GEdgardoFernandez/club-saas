@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 
 export function useModalModificarSocio({
   socio,
@@ -12,7 +12,8 @@ export function useModalModificarSocio({
   const [dni, setDni] = useState('');
   const [email, setEmail] = useState('');
   const [telefono, setTelefono] = useState('');
-  const [categoria, setCategoria] = useState('GENERAL');
+  const [categoria, setCategoria] = useState('');
+  const [tipoSocio, setTipoSocio] = useState('REGULAR');
   const [foto, setFoto] = useState('');
 
   const [estado, setEstado] = useState('DENEGADO');
@@ -75,15 +76,19 @@ export function useModalModificarSocio({
 
     const nombreCompleto = socio.nombre_apellido || socio.nombre || '';
     const partes = nombreCompleto.trim().split(/\s+/);
-    const primerNombre = partes[0] || '';
-    const restoApellido = partes.slice(1).join(' ') || socio.apellido || '';
+    const primerNombre = socio.nombre || partes[0] || '';
+    const restoApellido =
+      socio.apellido !== undefined && socio.apellido !== ''
+        ? socio.apellido
+        : partes.slice(1).join(' ');
 
     setNombre(primerNombre);
     setApellido(restoApellido);
     setDni(socio.dni || '');
     setEmail(socio.email || '');
     setTelefono(socio.telefono || '');
-    setCategoria(socio.categoria || 'GENERAL');
+    setCategoria(socio.categoria || '');
+    setTipoSocio(socio.tipo_socio || 'REGULAR');
     setFoto(socio.foto_url || socio.foto || '');
 
     setEstado(socio.estado || 'DENEGADO');
@@ -94,32 +99,89 @@ export function useModalModificarSocio({
     setClub(clubConfig?.slug || socio.club || '');
     setDisciplina(socio.disciplina || '');
     setRama(socio.rama || '');
-    setDisciplinaId(socio.disciplina_id || '');
+    setDisciplinaId(socio.disciplina_id ? Number(socio.disciplina_id) : '');
     setError(null);
   }, [socio, clubConfig?.slug]);
 
+  // Nombres únicos de disciplinas cargadas en el club (Fútbol, Vóley, Gimnasio, etc.)
+  const disciplinasDisponibles = useMemo(() => {
+    const mapa = new Map();
+    for (const d of listaDisciplinas) {
+      const nom = String(d.nombre || '').trim();
+      if (nom && !mapa.has(nom.toLowerCase())) {
+        mapa.set(nom.toLowerCase(), nom);
+      }
+    }
+    if (disciplina && !mapa.has(disciplina.toLowerCase())) {
+      mapa.set(disciplina.toLowerCase(), disciplina);
+    }
+    return Array.from(mapa.values());
+  }, [listaDisciplinas, disciplina]);
+
+  // Todas las filas/categorías que pertenecen a la disciplina elegida
+  const opcionesDeDisciplina = useMemo(() => {
+    if (!disciplina) return [];
+    return listaDisciplinas.filter(
+      (d) => String(d.nombre || '').trim().toLowerCase() === disciplina.trim().toLowerCase()
+    );
+  }, [listaDisciplinas, disciplina]);
+
+  // Ramas disponibles solo si la disciplina tiene ramas configuradas (ej. Masculino / Femenino)
+  const ramasDisponibles = useMemo(() => {
+    const set = new Set(
+      opcionesDeDisciplina.map((d) => String(d.rama || '').trim()).filter(Boolean)
+    );
+    return Array.from(set);
+  }, [opcionesDeDisciplina]);
+
+  // Categorías / planes filtrados por disciplina (y por rama si aplica)
+  const opcionesCategorias = useMemo(() => {
+    if (!disciplina) return [];
+    if (ramasDisponibles.length > 0 && rama) {
+      return opcionesDeDisciplina.filter(
+        (d) => String(d.rama || '').trim().toLowerCase() === rama.trim().toLowerCase()
+      );
+    }
+    return opcionesDeDisciplina;
+  }, [disciplina, opcionesDeDisciplina, ramasDisponibles, rama]);
+
   const handleCambiarDisciplina = (nuevaDisciplina) => {
     setDisciplina(nuevaDisciplina);
-    setRama(nuevaDisciplina === 'Vóley' ? rama || 'Masculino' : '');
-    setDisciplinaId('');
+    setCategoria('');
+
+    const coincidencias = listaDisciplinas.filter(
+      (d) => String(d.nombre || '').trim().toLowerCase() === nuevaDisciplina.trim().toLowerCase()
+    );
+
+    const ramas = Array.from(
+      new Set(coincidencias.map((d) => String(d.rama || '').trim()).filter(Boolean))
+    );
+    setRama(ramas[0] || '');
+
+    // Si la disciplina tiene un único registro general sin categorías múltiples, preseleccionarlo
+    if (coincidencias.length === 1) {
+      setDisciplinaId(coincidencias[0].id);
+      setCategoria(coincidencias[0].categoria || '');
+    } else {
+      setDisciplinaId('');
+    }
   };
 
   const handleCambiarRama = (nuevaRama) => {
     setRama(nuevaRama);
     setDisciplinaId('');
+    setCategoria('');
   };
 
-  const opcionesVoleyFiltradas = listaDisciplinas.filter(
-    (d) =>
-      d.nombre?.toLowerCase() === 'vóley' &&
-      d.rama?.toLowerCase() === rama?.toLowerCase()
-  );
-  const opcionesNewcom = listaDisciplinas.filter(
-    (d) => d.nombre?.toLowerCase() === 'newcom'
-  );
-  const opcionesGimnasio = listaDisciplinas.filter(
-    (d) => d.nombre?.toLowerCase() === 'gimnasio'
-  );
+  const handleSeleccionarCategoriaId = (nuevoId) => {
+    const idNum = nuevoId ? Number(nuevoId) : '';
+    setDisciplinaId(idNum);
+    const encontrada = opcionesCategorias.find((d) => Number(d.id) === idNum);
+    if (encontrada) {
+      setCategoria(encontrada.categoria || encontrada.plan || '');
+      if (encontrada.rama) setRama(encontrada.rama);
+    }
+  };
 
   const handleGuardar = async () => {
     if (!socio?.id) return { exito: false, mensaje: 'Socio inválido.' };
@@ -131,11 +193,14 @@ export function useModalModificarSocio({
       const nombreApellidoUnido = `${nombre.trim()} ${apellido.trim()}`.trim();
 
       const payload = {
+        nombre: nombre.trim(),
+        apellido: apellido.trim(),
         nombre_apellido: nombreApellidoUnido,
         dni,
         email,
         telefono,
-        categoria,
+        categoria: categoria || null,
+        tipo_socio: tipoSocio,
         ...(permiteDisciplinas ? { foto_url: foto } : {}),
         estado,
         medio_pago: medioPago,
@@ -144,13 +209,14 @@ export function useModalModificarSocio({
               apto_medico: aptoMedico,
               apto_comportamiento: aptoComportamiento,
               club: club || clubConfig?.slug || null,
+              disciplina: disciplina || null,
               disciplina_id: disciplinaId || null,
               rama: rama || null,
             }
           : {}),
       };
 
-      const response = await fetch(`${apiUrl}/socios/${socio.id}/`, {
+      const response = await fetch(`${apiUrl}/socios/${socio.id}`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -193,6 +259,8 @@ export function useModalModificarSocio({
     setTelefono,
     categoria,
     setCategoria,
+    tipoSocio,
+    setTipoSocio,
     foto,
     setFoto,
     estado,
@@ -214,8 +282,9 @@ export function useModalModificarSocio({
     handleCambiarRama,
     disciplinaId,
     setDisciplinaId,
-    opcionesVoleyFiltradas,
-    opcionesNewcom,
-    opcionesGimnasio,
+    handleSeleccionarCategoriaId,
+    disciplinasDisponibles,
+    ramasDisponibles,
+    opcionesCategorias,
   };
 }

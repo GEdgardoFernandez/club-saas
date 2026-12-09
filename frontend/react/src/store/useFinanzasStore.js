@@ -45,7 +45,7 @@ export function useFinanzasStore({ club: clubProp = null, plan: planProp = null 
     }
   }, [clubActivo?.slug]);
 
-  useEffect(() => {
+  const fetchTotales = useCallback(async () => {
     if (planActivo === 'BASICO') {
       setDatos(null);
       setCargando(false);
@@ -53,58 +53,48 @@ export function useFinanzasStore({ club: clubProp = null, plan: planProp = null 
       return;
     }
 
-    let cancelado = false;
-    const cargarTotales = async () => {
-      setCargando(true);
-      setError(null);
+    setCargando(true);
+    setError(null);
 
-      try {
-        const token =
-          typeof window !== 'undefined' ? window.localStorage.getItem('token') || '' : '';
-        const params = new URLSearchParams({
-          mes: String(mesSeleccionado),
-          anio: String(anioSeleccionado),
-        });
+    try {
+      const token =
+        typeof window !== 'undefined' ? window.localStorage.getItem('token') || '' : '';
+      const params = new URLSearchParams({
+        mes: String(mesSeleccionado),
+        anio: String(anioSeleccionado),
+      });
 
-        const clubFiltro =
-          clubSeleccionado && clubSeleccionado !== 'TODOS' && clubSeleccionado !== 'total'
-            ? clubSeleccionado
-            : clubActivo?.slug || '';
+      const clubFiltro =
+        clubSeleccionado && clubSeleccionado !== 'TODOS' && clubSeleccionado !== 'total'
+          ? clubSeleccionado
+          : clubActivo?.slug || '';
 
-        if (clubFiltro) {
-          params.set('club', clubFiltro);
-        }
-
-        const res = await fetch(`${apiUrl}/finanzas/total?${params.toString()}`, {
-          headers: {
-            ...(token ? { Authorization: `Bearer ${token}` } : {}),
-          },
-        });
-
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          throw new Error(data.error || 'Error al cargar los datos financieros');
-        }
-
-        if (!cancelado) {
-          setDatos(data);
-        }
-      } catch (err) {
-        if (!cancelado) {
-          setError(err?.message || 'Error al cargar finanzas');
-        }
-      } finally {
-        if (!cancelado) {
-          setCargando(false);
-        }
+      if (clubFiltro) {
+        params.set('club', clubFiltro);
       }
-    };
 
-    cargarTotales();
-    return () => {
-      cancelado = true;
-    };
+      const res = await fetch(`${apiUrl}/finanzas/total?${params.toString()}`, {
+        headers: {
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || 'Error al cargar los datos financieros');
+      }
+
+      setDatos(data);
+    } catch (err) {
+      setError(err?.message || 'Error al cargar finanzas');
+    } finally {
+      setCargando(false);
+    }
   }, [apiUrl, clubActivo?.slug, clubSeleccionado, mesSeleccionado, anioSeleccionado, planActivo]);
+
+  useEffect(() => {
+    fetchTotales();
+  }, [fetchTotales]);
 
   const fetchDetalle = useCallback(async () => {
     if (planActivo === 'BASICO') {
@@ -157,6 +147,10 @@ export function useFinanzasStore({ club: clubProp = null, plan: planProp = null 
     fetchDetalle();
   }, [fetchDetalle]);
 
+  const refrescarTodo = useCallback(async () => {
+    await Promise.all([fetchTotales(), fetchDetalle()]);
+  }, [fetchTotales, fetchDetalle]);
+
   const datosActuales =
     datos && typeof datos === 'object' && clubSeleccionado in datos
       ? datos[clubSeleccionado]
@@ -177,5 +171,6 @@ export function useFinanzasStore({ club: clubProp = null, plan: planProp = null 
     cargandoDetalle,
     errorDetalle,
     fetchDetalle,
+    refrescarTodo,
   };
 }

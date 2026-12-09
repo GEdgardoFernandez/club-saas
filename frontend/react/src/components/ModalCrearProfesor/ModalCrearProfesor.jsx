@@ -133,7 +133,10 @@ const ModalCrearProfesor = ({
       const resultado = await onGuardar(dataToSend);
       setCargando(false);
 
-      if (resultado?.exito) {
+      const exito =
+        typeof resultado === 'boolean' ? resultado : Boolean(resultado?.exito);
+
+      if (exito) {
         onClose?.();
       } else {
         setError(
@@ -263,7 +266,7 @@ const ModalCrearProfesor = ({
           </div>
 
           <div className={styles.campo}>
-            <label htmlFor="prof-disciplina">Disciplina</label>
+            <label htmlFor="prof-disciplina">Disciplina y Categoría</label>
             <select
               id="prof-disciplina"
               value={formData.disciplina_id}
@@ -277,6 +280,7 @@ const ModalCrearProfesor = ({
               {listaDisciplinas.map((d) => (
                 <option key={d.id} value={d.id}>
                   {d.nombre}
+                  {d.categoria ? ` — ${d.categoria}` : ''}
                 </option>
               ))}
             </select>

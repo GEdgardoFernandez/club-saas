@@ -1,126 +1,219 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { apiFetch } from '../services/api';
-import { obtenerPermisosPlan } from '../config/planes';
 
-export const useVentaEntradas = (
-  isOpen,
-  onClose,
-  onVentaExitosa,
-  { club = null, plan = null } = {}
-) => {
-  const permisos = useMemo(() => obtenerPermisosPlan(club, plan), [club, plan]);
+const PRECIOS_INICIALES = {
+  local: 3000,
+  visitante: 5000,
+};
 
-  const initialForm = useMemo(
-    () => ({
-      tipo_evento: '',
-      cantidad: 1,
-      precio_unitario: '',
-      metodo_pago: permisos.mediosPago[0] || 'EFECTIVO',
-      comprador_nombre: '',
-      comprador_dni: '',
-      comprador_email: '',
-    }),
-    [permisos.mediosPago]
-  );
+function imprimirTicketEntrada({ club, entrada, datosSocio, identificador }) {
+  if (typeof window === 'undefined') return;
 
-  const [formData, setFormData] = useState(initialForm);
+  const nombreClub = club?.nombre || 'Institución';
+  const fechaStr = new Date().toLocaleString('es-AR');
+  const tipoLabel = entrada.tipo === 'local' ? 'LOCAL (SOCIO)' : 'VISITANTE';
+  const titular =
+    entrada.tipo === 'local' && datosSocio
+      ? `${datosSocio.nombre_apellido} (DNI: ${datosSocio.dni})`
+      : identificador;
+
+  const ventana = window.open('', '_blank', 'width=380,height=540');
+  if (!ventana) return;
+
+  ventana.document.write(`
+    <!doctype html>
+    <html>
+      <head>
+        <meta charset="utf-8" />
+        <title>Ticket Entrada #${entrada.id || ''}</title>
+        <style>
+          body { font-family: monospace; padding: 16px; color: #0f172a; }
+          .center { text-align: center; }
+          .line { border-top: 1px dashed #64748b; margin: 10px 0; }
+          .row { display: flex; justify-content: space-between; margin: 4px 0; font-size: 13px; }
+          .total { font-size: 16px; font-weight: bold; margin-top: 8px; }
+        </style>
+      </head>
+      <body>
+        <div class="center">
+          <strong>${nombreClub.toUpperCase()}</strong><br/>
+          <span>COMPROBANTE DE ENTRADA</span><br/>
+          <small>${fechaStr}</small>
+        </div>
+        <div class="line"></div>
+        <div class="row"><span>Ticket N°:</span><span>#${entrada.id || '—'}</span></div>
+        <div class="row"><span>Sector:</span><span>${tipoLabel}</span></div>
+        <div class="row"><span>Titular:</span><span>${titular}</span></div>
+        <div class="row"><span>Cantidad:</span><span>${entrada.cantidad}</span></div>
+        <div class="row"><span>Precio unit.:</span><span>$${Number(entrada.precio_unitario).toLocaleString('es-AR')}</span></div>
+        <div class="row"><span>Pago:</span><span>${entrada.metodo_pago}</span></div>
+        <div class="line"></div>
+        <div class="row total"><span>TOTAL:</span><span>$${Number(entrada.precio_total).toLocaleString('es-AR')}</span></div>
+        <div class="line"></div>
+        <div class="center"><small>¡Gracias por acompañar al club!</small></div>
+      </body>
+    </html>
+  `);
+  ventana.document.close();
+  ventana.focus();
+  ventana.print();
+  ventana.close();
+}
+
+export const useVentaEntradas = ({ club = null } = {}) => {
+  const [tipo, setTipoState] = useState(null);
+  const [dni, setDni] = useState('');
+  const [cantidad, setCantidad] = useState(1);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
+  const [datosSocio, setDatosSocio] = useState(null);
+  const [PRECIOS, setPrecios] = useState(PRECIOS_INICIALES);
 
   useEffect(() => {
-    if (!isOpen) {
-      setFormData(initialForm);
-      setError(null);
+    let activo = true;
+    const cargarConfig = async () => {
+      try {
+        const data = await apiFetch('/ventas/entradas/config', { club });
+        if (activo && data?.precios) {
+          setPrecios({
+            local: Number(data.precios.local ?? PRECIOS_INICIALES.local),
+            visitante: Number(data.precios.visitante ?? PRECIOS_INICIALES.visitante),
+          });
+        }
+      } catch {
+        // Mantiene precios por defecto si el endpoint aún no tiene tarifa personalizada
+      }
+    };
+    cargarConfig();
+    return () => {
+      activo = false;
+    };
+  }, [club]);
+
+  const setTipo = useCallback((nuevoTipo) => {
+    setTipoState(nuevoTipo);
+    setDatosSocio(null);
+    setDni('');
+    setCantidad(1);
+  }, []);
+
+  const verificarSocio = useCallback(async () => {
+    const dniLimpio = String(dni || '').trim();
+    if (!dniLimpio) {
+      return { exito: false, mensaje: 'Ingresá el DNI del socio.' };
     }
-  }, [isOpen, initialForm]);
-
-  const totalCalculado = useMemo(() => {
-    const cant = Number(formData.cantidad) || 0;
-    const precio = Number(formData.precio_unitario) || 0;
-    return cant > 0 && precio >= 0 ? cant * precio : 0;
-  }, [formData.cantidad, formData.precio_unitario]);
-
-  const handleChange = (e) => {
-    const { name, value } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: value }));
-  };
-
-  const handleSubmit = async (e) => {
-    if (e?.preventDefault) e.preventDefault();
-    setError(null);
-
-    if (!permisos.ventaEntradas) {
-      const msg = 'La venta de entradas requiere Plan Intermedio o superior.';
-      setError(msg);
-      return { exito: false, mensaje: msg };
-    }
-
-    const cantidad = parseInt(formData.cantidad, 10);
-    const precioUnitario = parseFloat(formData.precio_unitario);
-
-    if (!formData.tipo_evento.trim()) {
-      const msg = 'Ingresá el nombre del evento o jornada.';
-      setError(msg);
-      return { exito: false, mensaje: msg };
-    }
-
-    if (Number.isNaN(cantidad) || cantidad < 1) {
-      const msg = 'La cantidad debe ser al menos 1.';
-      setError(msg);
-      return { exito: false, mensaje: msg };
-    }
-
-    if (Number.isNaN(precioUnitario) || precioUnitario <= 0) {
-      const msg = 'Ingresá un precio unitario válido mayor a 0.';
-      setError(msg);
-      return { exito: false, mensaje: msg };
-    }
-
-    const metodoFinal = permisos.mediosPago.includes(formData.metodo_pago)
-      ? formData.metodo_pago
-      : permisos.mediosPago[0] || 'EFECTIVO';
 
     setLoading(true);
+    setDatosSocio(null);
     try {
-      const data = await apiFetch('/ventas/entradas', {
-        method: 'POST',
+      const data = await apiFetch(`/socios/buscar/${encodeURIComponent(dniLimpio)}`, {
         club,
-        body: {
-          tipo_evento: formData.tipo_evento.trim(),
-          cantidad,
-          precio_unitario: precioUnitario,
-          metodo_pago: metodoFinal,
-          comprador_nombre: formData.comprador_nombre.trim() || null,
-          comprador_dni: formData.comprador_dni.trim() || null,
-          comprador_email: formData.comprador_email.trim() || null,
-        },
       });
+      let socioEncontrado = Array.isArray(data) ? data[0] : data?.socio || data;
 
-      if (typeof onVentaExitosa === 'function') {
-        onVentaExitosa(data);
+      if (!socioEncontrado?.id) {
+        const lista = await apiFetch('/socios', { club });
+        const arr = Array.isArray(lista) ? lista : lista?.socios || [];
+        socioEncontrado = arr.find((s) => String(s.dni) === dniLimpio);
       }
 
-      if (typeof onClose === 'function' && !data?.init_point) {
-        onClose();
+      if (!socioEncontrado) {
+        return { exito: false, mensaje: 'No se encontró un socio registrado con ese DNI.' };
       }
 
-      return { exito: true, data };
+      setDatosSocio(socioEncontrado);
+      return { exito: true, socio: socioEncontrado };
     } catch (err) {
-      const msg = err?.message || 'Error al registrar la venta de entradas';
-      setError(msg);
-      return { exito: false, mensaje: msg };
+      return {
+        exito: false,
+        mensaje: err?.message || 'Error al verificar el DNI del socio.',
+      };
     } finally {
       setLoading(false);
     }
-  };
+  }, [dni, club]);
+
+  const procesarVenta = useCallback(
+    async (metodo = 'efectivo') => {
+      if (!tipo) {
+        return { exito: false, mensaje: 'Seleccioná el tipo de entrada.' };
+      }
+
+      const identificador = String(dni || '').trim();
+      if (!identificador) {
+        return {
+          exito: false,
+          mensaje:
+            tipo === 'local'
+              ? 'Ingresá el DNI del socio.'
+              : 'Ingresá el nombre o DNI del visitante.',
+        };
+      }
+
+      if (tipo === 'local' && !datosSocio) {
+        return { exito: false, mensaje: 'Verificá primero el DNI del socio.' };
+      }
+
+      const cantidadNum = Math.max(1, parseInt(cantidad, 10) || 1);
+      const precioUnitario = Number(PRECIOS[tipo] ?? 0);
+
+      setLoading(true);
+      try {
+        const resp = await apiFetch('/ventas/entradas', {
+          method: 'POST',
+          club,
+          body: {
+            tipo,
+            dni: identificador,
+            cantidad: cantidadNum,
+            precio_unitario: precioUnitario,
+            metodo_pago: String(metodo).toUpperCase(),
+          },
+        });
+
+        const entradaCreada = resp?.entrada || {
+          tipo,
+          cantidad: cantidadNum,
+          precio_unitario: precioUnitario,
+          precio_total: cantidadNum * precioUnitario,
+          metodo_pago: String(metodo).toUpperCase(),
+        };
+
+        imprimirTicketEntrada({
+          club,
+          entrada: entradaCreada,
+          datosSocio,
+          identificador,
+        });
+
+        setTipoState(null);
+        setDni('');
+        setCantidad(1);
+        setDatosSocio(null);
+
+        return { exito: true, data: resp };
+      } catch (err) {
+        return {
+          exito: false,
+          mensaje: err?.message || 'No se pudo registrar la venta.',
+        };
+      } finally {
+        setLoading(false);
+      }
+    },
+    [tipo, dni, datosSocio, cantidad, PRECIOS, club]
+  );
 
   return {
-    formData,
+    tipo,
+    setTipo,
+    dni,
+    setDni,
+    cantidad,
+    setCantidad,
     loading,
-    error,
-    permisos,
-    totalCalculado,
-    handleChange,
-    handleSubmit,
+    datosSocio,
+    PRECIOS,
+    verificarSocio,
+    procesarVenta,
   };
 };

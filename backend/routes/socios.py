@@ -8,6 +8,7 @@ import base64
 import re
 import unicodedata
 from datetime import datetime, timedelta, timezone
+from decimal import Decimal
 from flask import Blueprint, request, jsonify, g
 from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
@@ -137,7 +138,7 @@ def obtener_todos_los_socios():
 @socios_bp.route('', methods=['POST'])
 @token_required
 def registrar_socio():
-    """Registra un nuevo socio en el club autenticado, sube su foto y genera cuota inicial."""
+    """Registra un nuevo socio en el club autenticado, sube su foto y genera cuota inicial si corresponde."""
     try:
         club_id = g.current_user['club_id']
         club = db.session.get(Club, club_id)
@@ -228,7 +229,9 @@ def registrar_socio():
 
         db.session.add(nuevo_socio)
         db.session.flush()
-        if disciplina_db:
+
+        # Solo genera cuota inicial adeudada si la categoría tiene arancel mayor a $0
+        if disciplina_db and Decimal(str(disciplina_db.monto or 0)) > Decimal('0'):
             es_gimnasio = (
                 bool(disciplina_db.plan)
                 or "gimnasio" in (disciplina_db.nombre or "").lower()

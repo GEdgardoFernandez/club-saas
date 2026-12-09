@@ -107,6 +107,7 @@ function formatearNombreClub(club, socio) {
 
 export default function ModalCobrarCuota({
   isOpen,
+  dniInicial = '',
   onClose,
   onPagoRegistrado,
   club = {},
@@ -126,6 +127,7 @@ export default function ModalCobrarCuota({
     errorBusqueda,
     errorPago,
     formPago,
+    esCategoriaExenta,
     handleChangePago,
     buscarSocio,
     handleCobrar,
@@ -147,6 +149,12 @@ export default function ModalCobrarCuota({
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, enviando, resetModal, onClose]);
+
+  useEffect(() => {
+    if (isOpen && dniInicial && (typeof dniInicial === 'string' || typeof dniInicial === 'number')) {
+      buscarSocio(String(dniInicial));
+    }
+  }, [isOpen, dniInicial, buscarSocio]);
 
   if (!isOpen) return null;
 
@@ -192,7 +200,10 @@ export default function ModalCobrarCuota({
     return { label: 'Denegado', clase: styles.badgeDanger };
   };
 
-  const montoValido = formPago?.monto && Number(formPago.monto) > 0;
+  const montoValido =
+    formPago?.monto !== '' &&
+    !Number.isNaN(Number(formPago.monto)) &&
+    Number(formPago.monto) >= 0;
   const medioActual = formPago?.medio_pago || 'EFECTIVO';
   const medioPermitido = funciones.mediosPago.includes(medioActual);
 
@@ -209,6 +220,10 @@ export default function ModalCobrarCuota({
     .slice(0, 2)
     .map((n) => n[0].toUpperCase())
     .join('');
+
+  const detalleActividad = socio?.disciplina
+    ? `${socio.disciplina}${socio.categoria ? ` — ${socio.categoria}` : ''}`
+    : 'Sin disciplina';
 
   return (
     <div
@@ -259,7 +274,7 @@ export default function ModalCobrarCuota({
             />
             <button
               type="button"
-              onClick={buscarSocio}
+              onClick={() => buscarSocio()}
               className={styles.btnBuscar}
               disabled={buscando || enviando || !dni.trim()}
             >
@@ -285,7 +300,7 @@ export default function ModalCobrarCuota({
                       {socio.nombre_apellido || socio.nombre || 'Sin nombre'}
                     </div>
                     <div className={styles.socioSub}>
-                      {socio.numero_socio || 'S/N'} · {socio.disciplina || 'Sin disciplina'}
+                      {socio.numero_socio || 'S/N'} · {detalleActividad}
                     </div>
                   </div>
                   <span
@@ -320,6 +335,16 @@ export default function ModalCobrarCuota({
                 </div>
               </div>
 
+              {esCategoriaExenta && (
+                <div className={styles.avisoPlan} role="status">
+                  <span>
+                    La categoría <strong>{socio.categoria || 'asignada'}</strong> tiene arancel{' '}
+                    <strong>$0 (Exenta de cuota mensual)</strong>. Podés renovar su vigencia
+                    en $0 o ingresar un importe adicional si corresponde.
+                  </span>
+                </div>
+              )}
+
               <div className={styles.pagoSection}>
                 <p className={styles.sectionTitle}>Registrar pago</p>
 
@@ -331,11 +356,11 @@ export default function ModalCobrarCuota({
 
                 <div className={styles.row}>
                   <div className={styles.formGroup}>
-                    <label htmlFor="pago-monto">Monto</label>
+                    <label htmlFor="pago-monto">Monto ($)</label>
                     <input
                       id="pago-monto"
                       type="number"
-                      min="1"
+                      min="0"
                       step="any"
                       name="monto"
                       value={formPago.monto}

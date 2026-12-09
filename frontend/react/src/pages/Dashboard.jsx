@@ -117,16 +117,26 @@ export default function Dashboard({
 
   const cargarDatos = useCallback(async () => {
     const token = localStorage.getItem('token') || '';
-    const params = club?.slug ? `?club=${encodeURIComponent(club.slug)}` : '';
+    const hoy = new Date();
+    const query = new URLSearchParams({
+      mes: String(hoy.getMonth() + 1),
+      anio: String(hoy.getFullYear()),
+    });
+    if (club?.slug) {
+      query.set('club', club.slug);
+    }
+
+    const paramsTotal = `?${query.toString()}`;
+    const paramsHoy = club?.slug ? `?club=${encodeURIComponent(club.slug)}` : '';
     const headers = token ? { Authorization: `Bearer ${token}` } : {};
 
     try {
-      const peticionTotal = fetch(`${apiUrl}/finanzas/total${params}`, {
+      const peticionTotal = fetch(`${apiUrl}/finanzas/total${paramsTotal}`, {
         headers,
       });
 
       const peticionIngresos = permiso.ingresosEnVivo
-        ? fetch(`${apiUrl}/ingresos/hoy${params}`, { headers })
+        ? fetch(`${apiUrl}/ingresos/hoy${paramsHoy}`, { headers })
         : Promise.resolve(null);
 
       const [resTotal, resIngresos] = await Promise.all([
@@ -136,7 +146,12 @@ export default function Dashboard({
 
       if (resTotal?.ok) {
         const totalData = await resTotal.json().catch(() => null);
-        if (totalData) setMetricas(totalData);
+        if (totalData) {
+          const slugClave = club?.slug ? String(club.slug).toLowerCase() : null;
+          const normalizado =
+            slugClave && totalData[slugClave] ? totalData[slugClave] : totalData;
+          setMetricas(normalizado);
+        }
       }
 
       if (resIngresos?.ok) {
@@ -182,11 +197,31 @@ export default function Dashboard({
   const cantidadDeudores =
     metricas != null
       ? metricas.cantidad_socios_con_deuda ??
+        metricas.socios_con_deuda ??
         (metricas.suspendidos ?? 0) + (metricas.denegados ?? 0)
       : null;
 
-  const montoAdeudado = Number(metricas?.monto_total_adeudado ?? 0);
-  const recaudadoMes = Number(metricas?.total_cobrado_mes ?? 0);
+  const montoAdeudado = Number(
+    metricas?.monto_total_adeudado ??
+      metricas?.total_adeudado ??
+      metricas?.deuda_total ??
+      0
+  );
+
+  const recaudadoMes = Number(
+    metricas?.total_cobrado_mes ??
+      metricas?.ingresos_mes ??
+      metricas?.ingresos ??
+      metricas?.total_ingresos ??
+      0
+  );
+
+  const balanceNetoMes = Number(
+    metricas?.balance_neto_mes ??
+      metricas?.balance_neto ??
+      metricas?.balance ??
+      recaudadoMes - Number(metricas?.egresos_mes ?? metricas?.egresos ?? 0)
+  );
 
   const tarjetasMetricas = [
     {
@@ -210,7 +245,7 @@ export default function Dashboard({
       value: metricas != null ? formatearMoneda(recaudadoMes) : '—',
       sub:
         metricas != null
-          ? `Neto: ${formatearMoneda(metricas?.balance_neto_mes ?? recaudadoMes)}`
+          ? `Neto: ${formatearMoneda(balanceNetoMes)}`
           : null,
       accent: '#16a34a',
       onClick: permiso.finanzas ? () => navigate('/finanzas') : undefined,

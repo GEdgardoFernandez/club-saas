@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useCallback } from 'react';
 import { apiFetch } from '../services/api';
 import { obtenerPermisosPlan } from '../config/planes';
 
@@ -39,57 +39,67 @@ export default function useModalCobrarCuota(
     fecha_vencimiento: calcularFechaVencimientoDefault(null, permisos.codigo),
   });
 
-  const buscarSocio = async () => {
-    const dniLimpio = dni.trim();
-    if (!dniLimpio) return;
+  const buscarSocio = useCallback(
+    async (dniOverride = null) => {
+      // Ignora el objeto evento de React si se llama directo desde onClick={buscarSocio}
+      const esDniValido =
+        typeof dniOverride === 'string' || typeof dniOverride === 'number';
+      const dniLimpio = String(esDniValido ? dniOverride : dni).trim();
+      if (!dniLimpio) return;
 
-    setBuscando(true);
-    setErrorBusqueda(null);
-    setErrorPago(null);
-    setSocio(null);
-
-    try {
-      const data = await apiFetch(`/socios/buscar/${encodeURIComponent(dniLimpio)}`, {
-        club,
-      });
-
-      let socioEncontrado = Array.isArray(data) ? data[0] : data?.socio || data;
-
-      if (!socioEncontrado?.id) {
-        const listaSocios = await apiFetch('/socios', { club });
-        const arreglo = Array.isArray(listaSocios)
-          ? listaSocios
-          : listaSocios?.socios || [];
-        socioEncontrado = arreglo.find((s) => String(s.dni) === dniLimpio);
+      if (esDniValido) {
+        setDni(dniLimpio);
       }
 
-      if (!socioEncontrado) {
-        setErrorBusqueda('Socio no encontrado');
-        return;
-      }
+      setBuscando(true);
+      setErrorBusqueda(null);
+      setErrorPago(null);
+      setSocio(null);
 
-      setSocio(socioEncontrado);
-      setFormPago((prev) => ({
-        ...prev,
-        monto:
-          socioEncontrado.monto_sugerido !== null &&
-          socioEncontrado.monto_sugerido !== undefined
-            ? String(socioEncontrado.monto_sugerido)
-            : prev.monto,
-        medio_pago: permisos.mediosPago.includes(prev.medio_pago)
-          ? prev.medio_pago
-          : permisos.mediosPago[0] || 'EFECTIVO',
-        fecha_vencimiento: calcularFechaVencimientoDefault(
-          socioEncontrado.disciplina,
-          permisos.codigo
-        ),
-      }));
-    } catch (err) {
-      setErrorBusqueda(err?.message || 'Socio no encontrado');
-    } finally {
-      setBuscando(false);
-    }
-  };
+      try {
+        const data = await apiFetch(`/socios/buscar/${encodeURIComponent(dniLimpio)}`, {
+          club,
+        });
+
+        let socioEncontrado = Array.isArray(data) ? data[0] : data?.socio || data;
+
+        if (!socioEncontrado?.id) {
+          const listaSocios = await apiFetch('/socios', { club });
+          const arreglo = Array.isArray(listaSocios)
+            ? listaSocios
+            : listaSocios?.socios || [];
+          socioEncontrado = arreglo.find((s) => String(s.dni) === dniLimpio);
+        }
+
+        if (!socioEncontrado) {
+          setErrorBusqueda('Socio no encontrado');
+          return;
+        }
+
+        setSocio(socioEncontrado);
+        setFormPago((prev) => ({
+          ...prev,
+          monto:
+            socioEncontrado.monto_sugerido !== null &&
+            socioEncontrado.monto_sugerido !== undefined
+              ? String(socioEncontrado.monto_sugerido)
+              : '',
+          medio_pago: permisos.mediosPago.includes(prev.medio_pago)
+            ? prev.medio_pago
+            : permisos.mediosPago[0] || 'EFECTIVO',
+          fecha_vencimiento: calcularFechaVencimientoDefault(
+            socioEncontrado.disciplina,
+            permisos.codigo
+          ),
+        }));
+      } catch (err) {
+        setErrorBusqueda(err?.message || 'Socio no encontrado');
+      } finally {
+        setBuscando(false);
+      }
+    },
+    [dni, club, permisos.mediosPago, permisos.codigo]
+  );
 
   const handleChangePago = (e) => {
     const { name, value } = e.target;
@@ -101,13 +111,26 @@ export default function useModalCobrarCuota(
     return fechaPagoStr.slice(0, 7);
   };
 
+  const resetModal = useCallback(() => {
+    setDni('');
+    setSocio(null);
+    setErrorBusqueda(null);
+    setErrorPago(null);
+    setFormPago({
+      monto: '',
+      medio_pago: permisos.mediosPago[0] || 'EFECTIVO',
+      fecha_pago: fechaHoy,
+      fecha_vencimiento: calcularFechaVencimientoDefault(null, permisos.codigo),
+    });
+  }, [permisos.mediosPago, permisos.codigo, fechaHoy]);
+
   const handleCobrar = async () => {
     if (!socio) return { exito: false, mensaje: 'Seleccioná un socio primero.' };
     setErrorPago(null);
 
     const montoNumerico = Number(formPago.monto);
-    if (!formPago.monto || Number.isNaN(montoNumerico) || montoNumerico <= 0) {
-      const msg = 'Ingresá un monto válido.';
+    if (formPago.monto === '' || Number.isNaN(montoNumerico) || montoNumerico < 0) {
+      const msg = 'Ingresá un monto válido (0 o mayor).';
       setErrorPago(msg);
       return { exito: false, mensaje: msg };
     }
@@ -146,18 +169,11 @@ export default function useModalCobrarCuota(
     }
   };
 
-  const resetModal = () => {
-    setDni('');
-    setSocio(null);
-    setErrorBusqueda(null);
-    setErrorPago(null);
-    setFormPago({
-      monto: '',
-      medio_pago: permisos.mediosPago[0] || 'EFECTIVO',
-      fecha_pago: fechaHoy,
-      fecha_vencimiento: calcularFechaVencimientoDefault(null, permisos.codigo),
-    });
-  };
+  const esCategoriaExenta =
+    socio !== null &&
+    socio.monto_sugerido !== null &&
+    socio.monto_sugerido !== undefined &&
+    Number(socio.monto_sugerido) === 0;
 
   return {
     dni,
@@ -168,6 +184,7 @@ export default function useModalCobrarCuota(
     errorPago,
     formPago,
     permisos,
+    esCategoriaExenta,
     handleChangePago,
     buscarSocio,
     handleCobrar,
