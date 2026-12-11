@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Navbar from '../components/navBar/navBar';
 import ModalCobrarCuota from '../components/ModalCobrarCuota/ModalCobrarCuota';
-import PanelUsuario from '../components/panelUsuario/panelUsuario';
+import { obtenerPermisosPlan } from '../config/planes';
 import styles from './Dashboard.module.css';
 
 function obtenerClubGuardado() {
@@ -13,72 +13,6 @@ function obtenerClubGuardado() {
   } catch {
     return {};
   }
-}
-
-function normalizarClavePlan(planRaw) {
-  const clave = String(planRaw || 'AVANZADO')
-    .trim()
-    .toUpperCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '');
-
-  if (['BASIC', 'BASICO', 'INICIAL', 'STARTER'].includes(clave)) return 'BASICO';
-  if (['INTERMEDIO', 'MEDIO', 'PRO', 'PLUS'].includes(clave)) return 'INTERMEDIO';
-  return 'AVANZADO';
-}
-
-function resolverPermisosDashboard(club = {}, planProp = null) {
-  const codigo = normalizarClavePlan(
-    planProp || club.plan || club.plan_nombre || club.tipo_plan || 'AVANZADO'
-  );
-
-  const etiquetas = {
-    BASICO: 'Plan Básico',
-    INTERMEDIO: 'Plan Intermedio',
-    AVANZADO: 'Plan Avanzado',
-  };
-
-  const custom =
-    club.funciones_plan ||
-    club.funcionesPlan ||
-    club.features ||
-    club.permisos_plan ||
-    null;
-
-  let ingresosEnVivo = codigo === 'INTERMEDIO' || codigo === 'AVANZADO';
-  let finanzas = codigo === 'INTERMEDIO' || codigo === 'AVANZADO';
-  let cobroCuotas = true;
-
-  if (Array.isArray(custom)) {
-    const set = new Set(custom.map((item) => String(item).toLowerCase()));
-    if (set.has('ingresos_vivo') || set.has('control_acceso')) {
-      ingresosEnVivo = true;
-    }
-    if (set.has('finanzas') || set.has('cobros')) {
-      finanzas = true;
-    }
-    if (set.has('cobro_cuotas') || set.has('cuotas')) {
-      cobroCuotas = true;
-    }
-  } else if (custom && typeof custom === 'object') {
-    if (custom.ingresosVivo !== undefined || custom.ingresos_vivo !== undefined) {
-      ingresosEnVivo = Boolean(custom.ingresosVivo ?? custom.ingresos_vivo);
-    }
-    if (custom.finanzas !== undefined || custom.cobros !== undefined) {
-      finanzas = Boolean(custom.finanzas ?? custom.cobros);
-    }
-    if (custom.cobroCuotas !== undefined || custom.cobro_cuotas !== undefined) {
-      cobroCuotas = Boolean(custom.cobroCuotas ?? custom.cobro_cuotas);
-    }
-  }
-
-  return {
-    codigo,
-    etiqueta: etiquetas[codigo] || 'Plan Avanzado',
-    ingresosEnVivo,
-    finanzas,
-    cobroCuotas,
-  };
 }
 
 function formatearMoneda(valor) {
@@ -100,12 +34,14 @@ export default function Dashboard({
   const [errorCarga, setErrorCarga] = useState(null);
 
   const club = useMemo(() => {
-    if (clubProp && typeof clubProp === 'object') return clubProp;
+    if (clubProp && typeof clubProp === 'object' && Object.keys(clubProp).length > 0) {
+      return clubProp;
+    }
     return obtenerClubGuardado();
   }, [clubProp]);
 
   const permiso = useMemo(
-    () => resolverPermisosDashboard(club, planProp),
+    () => obtenerPermisosPlan(club, planProp),
     [club, planProp]
   );
 
@@ -116,6 +52,10 @@ export default function Dashboard({
     'http://localhost:5000';
 
   const cargarDatos = useCallback(async () => {
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+      return;
+    }
+
     const token = localStorage.getItem('token') || '';
     const hoy = new Date();
     const query = new URLSearchParams({
@@ -135,7 +75,7 @@ export default function Dashboard({
         headers,
       });
 
-      const peticionIngresos = permiso.ingresosEnVivo
+      const peticionIngresos = permiso.ingresosVivo
         ? fetch(`${apiUrl}/ingresos/hoy${paramsHoy}`, { headers })
         : Promise.resolve(null);
 
@@ -164,12 +104,19 @@ export default function Dashboard({
       console.error('Error cargando dashboard:', err);
       setErrorCarga('No se pudieron actualizar las métricas en tiempo real.');
     }
-  }, [apiUrl, club?.slug, permiso.ingresosEnVivo]);
+  }, [apiUrl, club?.slug, permiso.ingresosVivo]);
 
   useEffect(() => {
     cargarDatos();
-    const intervalo = setInterval(cargarDatos, 10000);
-    return () => clearInterval(intervalo);
+    const intervalo = setInterval(cargarDatos, 15000);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') cargarDatos();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      clearInterval(intervalo);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, [cargarDatos]);
 
   const getIniciales = (nombre) => {
@@ -252,8 +199,8 @@ export default function Dashboard({
     },
     {
       label: 'Ingresos hoy',
-      value: permiso.ingresosEnVivo ? ingresos.length : '—',
-      sub: permiso.ingresosEnVivo ? 'Accesos registrados' : 'Plan Intermedio+',
+      value: permiso.ingresosVivo ? ingresos.length : '—',
+      sub: permiso.ingresosVivo ? 'Accesos registrados' : 'Plan Intermedio+',
       accent: colorAcento,
     },
   ];
@@ -261,12 +208,6 @@ export default function Dashboard({
   return (
     <div className={styles.page} style={estiloDashboard}>
       <Navbar
-        club={club}
-        plan={permiso.codigo}
-        onSolicitarUpgrade={onSolicitarUpgrade}
-      />
-
-      <PanelUsuario
         club={club}
         plan={permiso.codigo}
         onSolicitarUpgrade={onSolicitarUpgrade}
@@ -359,7 +300,7 @@ export default function Dashboard({
         <div className={styles.card}>
           <div className={styles.cardHeaderRow}>
             <span className={styles.cardTitle}>Ingresos en vivo</span>
-            {permiso.ingresosEnVivo && (
+            {permiso.ingresosVivo && (
               <span className={styles.liveBadge}>
                 <span className={styles.liveDot} />
                 En vivo
@@ -368,7 +309,7 @@ export default function Dashboard({
           </div>
 
           <div className={styles.liveBody}>
-            {!permiso.ingresosEnVivo ? (
+            {!permiso.ingresosVivo ? (
               <div className={styles.bloqueoVivo}>
                 <p className={styles.bloqueoTexto}>
                   El monitor de ingresos en vivo requiere{' '}

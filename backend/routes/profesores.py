@@ -135,8 +135,12 @@ def actualizar_profesor(id):
                     return jsonify({"error": "Ese número de personal ya está asignado a otro profesor"}), 409
                 profesor.numero_personal = nuevo_num
 
-        if 'disciplina_id' in datos and datos['disciplina_id']:
-            disciplina_id_int = int(datos['disciplina_id'])
+        if 'disciplina_id' in datos and datos['disciplina_id'] is not None:
+            try:
+                disciplina_id_int = int(datos['disciplina_id'])
+            except (TypeError, ValueError):
+                return jsonify({"error": "disciplina_id inválido"}), 400
+
             disciplina = Disciplina.query.filter_by(id=disciplina_id_int, club_id=club_id).first()
             if not disciplina:
                 return jsonify({"error": "La disciplina seleccionada no pertenece a este club"}), 400
@@ -186,7 +190,7 @@ def eliminar_profesor(id):
 def marcar_asistencia():
     """
     Registra INGRESO o SALIDA del profesor dentro del club autenticado,
-    calcula las horas trabajadas al cerrar jornada y actualiza la liquidación mensual.
+    cierra automáticamente jornadas olvidadas mayores a 18h y actualiza liquidación mensual.
     """
     try:
         club_id = g.current_user['club_id']
@@ -210,13 +214,26 @@ def marcar_asistencia():
             return jsonify({"error": "Número de personal no encontrado en este club"}), 404
 
         ahora = datetime.now(timezone.utc)
+        limite_jornada = ahora - timedelta(hours=18)
         horas_jornada = None
 
         if accion == 'INGRESO':
+            # Cierra automáticamente jornadas viejas (>18h) sin marcar salida para no bloquear futuros fichajes
+            jornadas_vencidas = RegistroHoras.query.filter(
+                RegistroHoras.club_id == club_id,
+                RegistroHoras.profesor_id == profesor.id,
+                RegistroHoras.hora_salida.is_(None),
+                RegistroHoras.hora_ingreso < limite_jornada
+            ).all()
+            for jv in jornadas_vencidas:
+                jv.hora_salida = jv.hora_ingreso
+                jv.horas_totales = Decimal('0.00')
+
             abierta = RegistroHoras.query.filter(
                 RegistroHoras.club_id == club_id,
                 RegistroHoras.profesor_id == profesor.id,
-                RegistroHoras.hora_salida.is_(None)
+                RegistroHoras.hora_salida.is_(None),
+                RegistroHoras.hora_ingreso >= limite_jornada
             ).first()
             if abierta:
                 return jsonify({
@@ -232,7 +249,6 @@ def marcar_asistencia():
             mensaje = f"Bienvenido {profesor.nombre_apellido}"
 
         else:  # SALIDA
-            limite_jornada = ahora - timedelta(hours=18)
             jornada = (
                 RegistroHoras.query
                 .filter(

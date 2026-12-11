@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from flask import Blueprint, request, jsonify, g
 from config.database import db
+from config.planes import obtener_config_plan
 from models.club import Club
 from models.socio import Socio
 from models.entrada import Entrada
@@ -34,9 +35,7 @@ def obtener_config_entradas():
         if not club or not club.activo:
             return jsonify({"error": "Institución no encontrada o inactiva"}), 403
 
-        return jsonify({
-            "precios": _obtener_precios_club(club),
-        }), 200
+        return jsonify({"precios": _obtener_precios_club(club)}), 200
     except Exception as e:
         print(f"❌ Error en GET /ventas/entradas/config: {e}")
         return jsonify({"error": "Error al obtener configuración de entradas"}), 500
@@ -74,8 +73,8 @@ def registrar_venta_entradas():
         if not club or not club.activo:
             return jsonify({"error": "Institución no encontrada o inactiva"}), 403
 
-        plan = (getattr(club, 'plan_saas', 'BASICO') or 'BASICO').upper()
-        if plan == 'BASICO':
+        permisos = obtener_config_plan(club)
+        if not permisos['venta_entradas']:
             return jsonify({
                 "error": "La venta de entradas requiere Plan Intermedio o Avanzado.",
                 "codigo": "PLAN_INSUFICIENTE"
@@ -96,18 +95,9 @@ def registrar_venta_entradas():
             return jsonify({"error": "La cantidad debe ser al menos 1"}), 400
 
         metodo_pago = str(datos.get('metodo_pago', 'EFECTIVO')).strip().upper()
-        if metodo_pago not in {'EFECTIVO', 'TRANSFERENCIA', 'MERCADO_PAGO'}:
-            return jsonify({"error": "Método de pago inválido"}), 400
-
-        if metodo_pago == 'TRANSFERENCIA' and plan != 'AVANZADO':
+        if metodo_pago not in permisos['medios_pago']:
             return jsonify({
-                "error": "El cobro por transferencia en boletería requiere Plan Avanzado.",
-                "codigo": "PLAN_INSUFICIENTE"
-            }), 403
-
-        if metodo_pago == 'MERCADO_PAGO' and plan != 'AVANZADO':
-            return jsonify({
-                "error": "El cobro con Mercado Pago requiere Plan Avanzado.",
+                "error": f"El medio de pago {metodo_pago} no está habilitado en el plan {permisos['codigo']}.",
                 "codigo": "PLAN_INSUFICIENTE"
             }), 403
 

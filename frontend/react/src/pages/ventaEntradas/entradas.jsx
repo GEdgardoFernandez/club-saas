@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useVentaEntradas } from '../../hooks/useVentaEntradas';
+import { obtenerPermisosPlan } from '../../config/planes';
 import styles from './entradas.module.css';
 
 function obtenerClubGuardado() {
@@ -12,76 +13,20 @@ function obtenerClubGuardado() {
   }
 }
 
-function normalizarClavePlan(planRaw) {
-  const clave = String(planRaw || 'AVANZADO')
-    .trim()
-    .toUpperCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '');
-
-  if (['BASIC', 'BASICO', 'INICIAL', 'STARTER'].includes(clave)) return 'BASICO';
-  if (['INTERMEDIO', 'MEDIO', 'PRO', 'PLUS'].includes(clave)) return 'INTERMEDIO';
-  return 'AVANZADO';
-}
-
-function resolverPermisosEntradas(club = {}, planProp = null) {
-  const codigo = normalizarClavePlan(
-    planProp || club.plan || club.plan_nombre || club.tipo_plan || 'AVANZADO'
-  );
-
-  const etiquetas = {
-    BASICO: 'Plan Básico',
-    INTERMEDIO: 'Plan Intermedio',
-    AVANZADO: 'Plan Avanzado',
-  };
-
-  const custom =
-    club.funciones_plan ||
-    club.funcionesPlan ||
-    club.features ||
-    club.permisos_plan ||
-    null;
-
-  let permitido = codigo === 'INTERMEDIO' || codigo === 'AVANZADO';
-  let permiteTransferencia = codigo === 'AVANZADO';
-
-  if (Array.isArray(custom)) {
-    const set = new Set(custom.map((item) => String(item).toLowerCase()));
-    if (set.has('entradas') || set.has('venta_entradas')) {
-      permitido = true;
-    }
-    if (set.has('transferencia') || set.has('pagos_digitales')) {
-      permiteTransferencia = true;
-    }
-  } else if (custom && typeof custom === 'object') {
-    if (custom.entradas !== undefined || custom.ventaEntradas !== undefined) {
-      permitido = Boolean(custom.entradas ?? custom.ventaEntradas);
-    }
-    if (custom.transferencia !== undefined) {
-      permiteTransferencia = Boolean(custom.transferencia);
-    }
-  }
-
-  return {
-    codigo,
-    etiqueta: etiquetas[codigo] || 'Plan Avanzado',
-    permitido,
-    permiteTransferencia,
-  };
-}
-
 const Entradas = ({
   club: clubProp = null,
   plan: planProp = null,
   onSolicitarUpgrade,
 }) => {
   const club = useMemo(() => {
-    if (clubProp && typeof clubProp === 'object') return clubProp;
+    if (clubProp && typeof clubProp === 'object' && Object.keys(clubProp).length > 0) {
+      return clubProp;
+    }
     return obtenerClubGuardado();
   }, [clubProp]);
 
   const permiso = useMemo(
-    () => resolverPermisosEntradas(club, planProp),
+    () => obtenerPermisosPlan(club, planProp),
     [club, planProp]
   );
 
@@ -97,7 +42,7 @@ const Entradas = ({
     PRECIOS,
     verificarSocio,
     procesarVenta,
-  } = useVentaEntradas({ club, plan: permiso.codigo });
+  } = useVentaEntradas({ club });
 
   const [mensajeEstado, setMensajeEstado] = useState(null);
 
@@ -182,7 +127,7 @@ const Entradas = ({
             </div>
           )}
 
-          {!permiso.permitido ? (
+          {!permiso.ventaEntradas ? (
             <div className={styles.avisoPlan} role="status">
               <p className={styles.avisoTexto}>
                 La venta de entradas requiere <strong>Plan Intermedio</strong> o
@@ -322,7 +267,7 @@ const Entradas = ({
                       {loading ? 'Procesando...' : 'Imprimir Ticket (Efectivo)'}
                     </button>
 
-                    {permiso.permiteTransferencia && (
+                    {permiso.permiteTransferenciaEntradas && (
                       <button
                         type="button"
                         className={`${styles.btn} ${styles.btnTransferencia}`}

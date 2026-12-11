@@ -1,54 +1,48 @@
-export const PLANES_CONFIG = {
+export const PLANES_SAAS = {
   BASICO: {
     codigo: 'BASICO',
     etiqueta: 'Plan Básico',
-    maxSocios: 150,
     maxUsuarios: 1,
     finanzas: false,
     gestionUsuarios: false,
-    multidisciplina: false,
-    editarDisciplinas: false,
-    fotoCarnet: false,
-    controlAptos: false,
+    gestionDisciplinas: false,
+    gestionProfesores: false,
     ventaEntradas: false,
-    monitorIngresos: false,
+    ingresosVivo: false,
     eliminarSocios: false,
+    cobroCuotas: true,
     mediosPago: ['EFECTIVO'],
-    cobroOnline: false,
+    permiteTransferenciaEntradas: false,
   },
   INTERMEDIO: {
     codigo: 'INTERMEDIO',
     etiqueta: 'Plan Intermedio',
-    maxSocios: 500,
     maxUsuarios: 5,
     finanzas: true,
     gestionUsuarios: true,
-    multidisciplina: true,
-    editarDisciplinas: true,
-    fotoCarnet: true,
-    controlAptos: true,
+    gestionDisciplinas: true,
+    gestionProfesores: true,
     ventaEntradas: true,
-    monitorIngresos: true,
+    ingresosVivo: true,
     eliminarSocios: false,
+    cobroCuotas: true,
     mediosPago: ['EFECTIVO', 'TRANSFERENCIA'],
-    cobroOnline: false,
+    permiteTransferenciaEntradas: true,
   },
   AVANZADO: {
     codigo: 'AVANZADO',
     etiqueta: 'Plan Avanzado',
-    maxSocios: Infinity,
     maxUsuarios: Infinity,
     finanzas: true,
     gestionUsuarios: true,
-    multidisciplina: true,
-    editarDisciplinas: true,
-    fotoCarnet: true,
-    controlAptos: true,
+    gestionDisciplinas: true,
+    gestionProfesores: true,
     ventaEntradas: true,
-    monitorIngresos: true,
+    ingresosVivo: true,
     eliminarSocios: true,
+    cobroCuotas: true,
     mediosPago: ['EFECTIVO', 'TRANSFERENCIA', 'MERCADO_PAGO'],
-    cobroOnline: true,
+    permiteTransferenciaEntradas: true,
   },
 };
 
@@ -61,35 +55,13 @@ export function normalizarClavePlan(planRaw) {
 
   if (['BASIC', 'BASICO', 'INICIAL', 'STARTER'].includes(clave)) return 'BASICO';
   if (['INTERMEDIO', 'MEDIO', 'PRO', 'PLUS'].includes(clave)) return 'INTERMEDIO';
-  return 'AVANZADO';
+  if (['AVANZADO', 'ENTERPRISE', 'FULL'].includes(clave)) return 'AVANZADO';
+  return 'BASICO';
 }
 
 export function obtenerPermisosPlan(club = {}, planProp = null) {
   const codigo = normalizarClavePlan(
-    planProp ||
-      club?.plan ||
-      club?.plan_saas ||
-      club?.plan_nombre ||
-      club?.tipo_plan ||
-      'BASICO'
+    planProp || club?.plan_saas || club?.plan || club?.plan_nombre || club?.tipo_plan || 'BASICO'
   );
-  const base = PLANES_CONFIG[codigo] || PLANES_CONFIG.BASICO;
-
-  const custom =
-    club?.funciones_plan ||
-    club?.funcionesPlan ||
-    club?.features ||
-    club?.permisos_plan ||
-    null;
-
-  if (custom && typeof custom === 'object' && !Array.isArray(custom)) {
-    return {
-      ...base,
-      ...custom,
-      codigo,
-      etiqueta: base.etiqueta,
-    };
-  }
-
-  return { ...base };
+  return { ...PLANES_SAAS[codigo] };
 }

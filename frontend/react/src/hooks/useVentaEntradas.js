@@ -7,7 +7,7 @@ const PRECIOS_INICIALES = {
 };
 
 function imprimirTicketEntrada({ club, entrada, datosSocio, identificador }) {
-  if (typeof window === 'undefined') return;
+  if (typeof document === 'undefined') return;
 
   const nombreClub = club?.nombre || 'Institución';
   const fechaStr = new Date().toLocaleString('es-AR');
@@ -17,21 +17,18 @@ function imprimirTicketEntrada({ club, entrada, datosSocio, identificador }) {
       ? `${datosSocio.nombre_apellido} (DNI: ${datosSocio.dni})`
       : identificador;
 
-  const ventana = window.open('', '_blank', 'width=380,height=540');
-  if (!ventana) return;
-
-  ventana.document.write(`
+  const html = `
     <!doctype html>
     <html>
       <head>
         <meta charset="utf-8" />
         <title>Ticket Entrada #${entrada.id || ''}</title>
         <style>
-          body { font-family: monospace; padding: 16px; color: #0f172a; }
+          body { font-family: monospace; padding: 12px; color: #0f172a; margin: 0; }
           .center { text-align: center; }
-          .line { border-top: 1px dashed #64748b; margin: 10px 0; }
+          .line { border-top: 1px dashed #64748b; margin: 8px 0; }
           .row { display: flex; justify-content: space-between; margin: 4px 0; font-size: 13px; }
-          .total { font-size: 16px; font-weight: bold; margin-top: 8px; }
+          .total { font-size: 16px; font-weight: bold; margin-top: 6px; }
         </style>
       </head>
       <body>
@@ -53,16 +50,42 @@ function imprimirTicketEntrada({ club, entrada, datosSocio, identificador }) {
         <div class="center"><small>¡Gracias por acompañar al club!</small></div>
       </body>
     </html>
-  `);
-  ventana.document.close();
-  ventana.focus();
-  ventana.print();
-  ventana.close();
+  `;
+
+  const iframe = document.createElement('iframe');
+  iframe.style.position = 'fixed';
+  iframe.style.right = '0';
+  iframe.style.bottom = '0';
+  iframe.style.width = '0';
+  iframe.style.height = '0';
+  iframe.style.border = '0';
+  document.body.appendChild(iframe);
+
+  const doc = iframe.contentWindow?.document;
+  if (!doc) {
+    document.body.removeChild(iframe);
+    return;
+  }
+
+  doc.open();
+  doc.write(html);
+  doc.close();
+
+  setTimeout(() => {
+    try {
+      iframe.contentWindow?.focus();
+      iframe.contentWindow?.print();
+    } finally {
+      setTimeout(() => {
+        if (iframe.parentNode) document.body.removeChild(iframe);
+      }, 1000);
+    }
+  }, 150);
 }
 
 export const useVentaEntradas = ({ club = null } = {}) => {
   const [tipo, setTipoState] = useState(null);
-  const [dni, setDni] = useState('');
+  const [dni, setDniState] = useState('');
   const [cantidad, setCantidad] = useState(1);
   const [loading, setLoading] = useState(false);
   const [datosSocio, setDatosSocio] = useState(null);
@@ -80,7 +103,7 @@ export const useVentaEntradas = ({ club = null } = {}) => {
           });
         }
       } catch {
-        // Mantiene precios por defecto si el endpoint aún no tiene tarifa personalizada
+        // Mantiene precios por defecto
       }
     };
     cargarConfig();
@@ -92,8 +115,13 @@ export const useVentaEntradas = ({ club = null } = {}) => {
   const setTipo = useCallback((nuevoTipo) => {
     setTipoState(nuevoTipo);
     setDatosSocio(null);
-    setDni('');
+    setDniState('');
     setCantidad(1);
+  }, []);
+
+  const setDni = useCallback((valor) => {
+    setDniState(valor);
+    setDatosSocio(null);
   }, []);
 
   const verificarSocio = useCallback(async () => {
@@ -186,7 +214,7 @@ export const useVentaEntradas = ({ club = null } = {}) => {
         });
 
         setTipoState(null);
-        setDni('');
+        setDniState('');
         setCantidad(1);
         setDatosSocio(null);
 
