@@ -177,10 +177,18 @@ def registrar_pago():
             )
             db.session.add(registro_cuota)
 
-        # Actualiza vencimiento y habilita el ingreso del socio
+# Actualiza vencimiento, habilita el ingreso al club y levanta la desafectación deportiva
         if fecha_venc:
             socio.fecha_vencimiento = fecha_venc
-            socio.actualizar_estado(forzar_habilitacion=True)
+        elif not socio.fecha_vencimiento or socio.fecha_vencimiento < fecha_pago:
+            # Extiende la vigencia hasta el día 10 del mes siguiente al período abonado
+            anio_p, mes_p = map(int, mes.split('-'))
+            if mes_p == 12:
+                socio.fecha_vencimiento = date(anio_p + 1, 1, 10)
+            else:
+                socio.fecha_vencimiento = date(anio_p, mes_p + 1, 10)
+
+        socio.actualizar_estado(forzar_habilitacion=True)
 
         db.session.commit()
 

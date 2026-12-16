@@ -44,6 +44,19 @@ class Club(db.Model):
     color_primario = db.Column(db.String(20), default='#0f172a', nullable=True)
     color_secundario = db.Column(db.String(20), default='#334155', nullable=True)
     color_acento = db.Column(db.String(20), default='#0284c7', nullable=True)
+    
+    # Configuración de ciclo de cobranza y mora por club
+    dia_inicio_cobro = db.Column(db.Integer, nullable=False, default=1)
+    dia_aviso_vencimiento = db.Column(db.Integer, nullable=False, default=5)
+    dia_limite_pago = db.Column(db.Integer, nullable=False, default=10)
+    mensaje_mora_personalizado = db.Column(db.Text, nullable=True)
+
+    # SMTP opcional propio de cada club (si es None, usa el SMTP global de Settings)
+    smtp_host = db.Column(db.String(150), nullable=True)
+    smtp_port = db.Column(db.Integer, nullable=True, default=587)
+    smtp_user = db.Column(db.String(150), nullable=True)
+    smtp_password = db.Column(db.String(255), nullable=True)
+    email_contacto = db.Column(db.String(150), nullable=True)
 
     def set_mp_access_token(self, plain_token: str):
         if not plain_token:
@@ -66,6 +79,16 @@ class Club(db.Model):
         except InvalidToken:
             print(f"❌ Error: No se pudo descifrar mp_access_token del club {self.id}")
             return None
+        def obtener_smtp_config(self) -> dict | None:
+        if self.smtp_host and self.smtp_user and self.smtp_password:
+            return {
+                "host": self.smtp_host,
+                "port": self.smtp_port or 587,
+                "user": self.smtp_user,
+                "password": self.smtp_password,
+                "from_email": self.email_contacto or self.smtp_user,
+            }
+        return None
 
     def to_dict(self):
         return {

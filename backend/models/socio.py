@@ -41,6 +41,7 @@ class Socio(db.Model):
         default=EstadoSocio.HABILITADO,
         nullable=False
     )
+    desafectado = db.Column(db.Boolean, default=False, nullable=False)
     fecha_vencimiento = db.Column(db.Date, nullable=True)
     apto_medico = db.Column(db.Boolean, default=False, nullable=False)
     apto_comportamiento = db.Column(db.Boolean, default=True, nullable=False)
@@ -50,6 +51,7 @@ class Socio(db.Model):
     created_at = db.Column(db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
     club = db.relationship('Club', backref=db.backref('socios', lazy=True))
+    disciplina_rel = db.relationship('Disciplina', foreign_keys=[disciplina_id], lazy=True)
 
     @property
     def nombre_apellido(self):
@@ -60,18 +62,23 @@ class Socio(db.Model):
             return
 
         hoy = date.today()
-        dias_tolerancia = self.club.dias_bloqueo_mora if self.club else 0
-        atraso = (hoy - self.fecha_vencimiento).days if self.fecha_vencimiento else 999
-
-        if self.fecha_vencimiento and atraso <= dias_tolerancia:
+        # Si ya tiene fecha_vencimiento futura o del mes actual dentro del plazo (1 al 10)
+        if self.fecha_vencimiento and self.fecha_vencimiento >= hoy:
             self.estado = EstadoSocio.HABILITADO.value
             self.estado_dinamico = EstadoSocio.HABILITADO
+            self.desafectado = False
+        elif hoy.day <= 10 and self.fecha_vencimiento and self.fecha_vencimiento >= date(hoy.year, hoy.month, 1):
+            self.estado = EstadoSocio.HABILITADO.value
+            self.estado_dinamico = EstadoSocio.HABILITADO
+            self.desafectado = False
         else:
             self.estado = EstadoSocio.DENEGADO.value
             self.estado_dinamico = EstadoSocio.DENEGADO
+            self.desafectado = True
 
     def to_dict(self):
         estado_val = self.estado_dinamico.value if self.estado_dinamico else (self.estado or "HABILITADO")
+        es_moroso = estado_val == EstadoSocio.DENEGADO.value or bool(self.desafectado)
         return {
             "id": self.id,
             "club_id": self.club_id,
@@ -94,6 +101,8 @@ class Socio(db.Model):
             "plan_gimnasio": self.plan_gimnasio,
             "estado": estado_val,
             "estado_dinamico": estado_val,
+            "desafectado": es_moroso,
+            "habilitado_competencia": not es_moroso,
             "fecha_vencimiento": str(self.fecha_vencimiento) if self.fecha_vencimiento else None,
             "apto_medico": bool(self.apto_medico),
             "apto_comportamiento": bool(self.apto_comportamiento),
@@ -103,11 +112,10 @@ class Socio(db.Model):
 
 
 def expirar_socios_vencidos(club_id: int) -> int:
-    """Actualiza socios vencidos únicamente dentro del club indicado."""
-    from models.club import Club
-    club = Club.query.get(club_id)
-    dias_tolerancia = club.dias_bloqueo_mora if club else 0
+    """Actualiza socios morosos únicamente dentro del club indicado (pasado el día 10)."""
     hoy = date.today()
+    if hoy.day <= 10:
+        return 0
 
     candidatos = Socio.query.filter(
         Socio.club_id == club_id,
@@ -118,10 +126,10 @@ def expirar_socios_vencidos(club_id: int) -> int:
 
     actualizados = 0
     for s in candidatos:
-        if (hoy - s.fecha_vencimiento).days > dias_tolerancia:
-            s.estado_dinamico = EstadoSocio.DENEGADO
-            s.estado = EstadoSocio.DENEGADO.value
-            actualizados += 1
+        s.estado_dinamico = EstadoSocio.DENEGADO
+        s.estado = EstadoSocio.DENEGADO.value
+        s.desafectado = True
+        actualizados += 1
 
     if actualizados:
         db.session.commit()

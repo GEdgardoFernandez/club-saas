@@ -1,47 +1,30 @@
-# ──────────────────────────────────────────────
-# backend/services/scheduler.py
-# Planificador en segundo plano (APScheduler)
-# Ejecuta mantenimiento diario de cuotas, socios y suscripciones SaaS
-# ──────────────────────────────────────────────
-
-import atexit
 from apscheduler.schedulers.background import BackgroundScheduler
-from cron.update_statuses import ejecutar_actualizacion_diaria
+from zoneinfo import ZoneInfo
+from config.settings import Settings
+from services.payment_service import actualizar_estados_todos
+from services.recordatorio_service import procesar_notificaciones_y_morosidad_diaria
 
-_scheduler = None
 
+def init_scheduler(app):
+    tz = ZoneInfo(Settings.APP_TIMEZONE or "America/Argentina/Buenos_Aires")
+    scheduler = BackgroundScheduler(timezone=tz)
 
-def iniciar_scheduler(app):
-    """Inicializa el scheduler en segundo plano vinculado al contexto de Flask."""
-    global _scheduler
-    if _scheduler is not None:
-        return _scheduler
-
-    scheduler = BackgroundScheduler(timezone="America/Argentina/Buenos_Aires")
-
-    def tarea_mantenimiento_diario():
+    def tarea_diaria_cuotas():
         with app.app_context():
-            try:
-                resultado = ejecutar_actualizacion_diaria()
-                print(f"✅ Mantenimiento diario SaaS completado: {resultado}")
-            except Exception as e:
-                print(f"❌ Error en tarea_mantenimiento_diario: {e}")
+            actualizar_estados_todos()
+            procesar_notificaciones_y_morosidad_diaria()
 
-    # Ejecución diaria a las 02:00 AM (hora Argentina)
+    # Se ejecuta todos los días a las 08:30 AM
     scheduler.add_job(
-        func=tarea_mantenimiento_diario,
-        trigger="cron",
-        hour=2,
-        minute=0,
-        id="mantenimiento_diario_saas",
+        tarea_diaria_cuotas,
+        trigger='cron',
+        hour=8,
+        minute=30,
+        id='tarea_diaria_cuotas_y_mails',
         replace_existing=True,
     )
-
     scheduler.start()
-    _scheduler = scheduler
-    atexit.register(lambda: scheduler.shutdown(wait=False))
     return scheduler
 
 
-# Alias para compatibilidad con app.py
-init_scheduler = iniciar_scheduler
+iniciar_scheduler = init_scheduler
