@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
+import { obtenerPermisosPlan } from '../../config/planes';
 import styles from './ingreso.module.css';
 
 function obtenerClubGuardado() {
@@ -11,121 +12,88 @@ function obtenerClubGuardado() {
   }
 }
 
-function normalizarClavePlan(planRaw) {
-  const clave = String(planRaw || 'AVANZADO')
-    .trim()
-    .toUpperCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '');
-
-  if (['BASIC', 'BASICO', 'INICIAL', 'STARTER'].includes(clave)) return 'BASICO';
-  if (['INTERMEDIO', 'MEDIO', 'PRO', 'PLUS'].includes(clave)) return 'INTERMEDIO';
-  return 'AVANZADO';
-}
-
-function resolverPermisoIngreso(club = {}, planProp = null) {
-  const codigo = normalizarClavePlan(
-    planProp || club.plan || club.plan_nombre || club.tipo_plan || 'AVANZADO'
-  );
-
-  const etiquetas = {
-    BASICO: 'Plan Básico',
-    INTERMEDIO: 'Plan Intermedio',
-    AVANZADO: 'Plan Avanzado',
-  };
-
-  const custom =
-    club.funciones_plan ||
-    club.funcionesPlan ||
-    club.features ||
-    club.permisos_plan ||
-    null;
-
-  let permitido = true;
-
-  if (Array.isArray(custom)) {
-    const set = new Set(custom.map((item) => String(item).toLowerCase()));
-    if (set.size > 0 && !set.has('control_acceso') && !set.has('ingreso')) {
-      permitido = false;
-    }
-  } else if (custom && typeof custom === 'object') {
-    if (custom.controlAcceso !== undefined || custom.control_acceso !== undefined) {
-      permitido = Boolean(custom.controlAcceso ?? custom.control_acceso);
-    }
-  }
-
-  return {
-    codigo,
-    etiqueta: etiquetas[codigo] || 'Plan Avanzado',
-    permitido,
-  };
-}
-
 export default function Ingreso({
   club: clubProp = null,
   plan: planProp = null,
   onSolicitarUpgrade,
 }) {
-  const [dni, setDni] = useState('');
+  const [codigo, setCodigo] = useState('');
   const [resultado, setResultado] = useState(null);
   const [cargando, setCargando] = useState(false);
 
   const club = useMemo(() => {
-    if (clubProp && typeof clubProp === 'object') return clubProp;
+    if (clubProp && typeof clubProp === 'object' && Object.keys(clubProp).length > 0) {
+      return clubProp;
+    }
     return obtenerClubGuardado();
   }, [clubProp]);
 
   const permiso = useMemo(
-    () => resolverPermisoIngreso(club, planProp),
+    () => obtenerPermisosPlan(club, planProp),
     [club, planProp]
   );
 
-  const agregarNumero = useCallback(
-    (num) => {
-      if (!permiso.permitido || cargando || resultado) return;
-      setDni((prev) => (prev.length < 9 ? `${prev}${num}` : prev));
+  const agregarCaracter = useCallback(
+    (char) => {
+      if (cargando || resultado) return;
+      setCodigo((prev) => (prev.length < 40 ? `${prev}${char}` : prev));
     },
-    [permiso.permitido, cargando, resultado]
+    [cargando, resultado]
   );
 
   const borrar = useCallback(() => {
-    if (!permiso.permitido || cargando || resultado) return;
-    setDni((prev) => prev.slice(0, -1));
-  }, [permiso.permitido, cargando, resultado]);
+    if (cargando || resultado) return;
+    setCodigo((prev) => prev.slice(0, -1));
+  }, [cargando, resultado]);
 
   const limpiar = useCallback(() => {
-    setDni('');
+    setCodigo('');
     setResultado(null);
   }, []);
 
-  const verificar = useCallback(async () => {
-    if (!permiso.permitido || dni.length < 7 || cargando) return;
+  const verificar = useCallback(
+    async (valorDirecto = null) => {
+      const identificador = String(valorDirecto ?? codigo).trim();
+      if (identificador.length < 3 || cargando) return;
 
-    setCargando(true);
-    try {
-      const apiUrl =
-        club?.apiUrl ||
-        club?.api_url ||
-        import.meta.env.VITE_API_URL ||
-        'http://localhost:5000';
-      const query = club?.slug
-        ? `?club=${encodeURIComponent(club.slug)}`
-        : '';
+      const esSoloNumeros = /^[0-9]+$/.test(identificador);
+      if (esSoloNumeros && identificador.length < 6) return;
 
-      const respuesta = await fetch(
-        `${apiUrl}/socios/verificar/${encodeURIComponent(dni)}${query}`
-      );
-      const datos = await respuesta.json().catch(() => ({}));
-      setResultado(datos);
-    } catch {
-      setResultado({
-        habilitado: false,
-        mensaje: 'Error de conexión con el servidor',
-      });
-    } finally {
-      setCargando(false);
-    }
-  }, [permiso.permitido, dni, cargando, club?.apiUrl, club?.api_url, club?.slug]);
+      setCargando(true);
+      try {
+        const apiUrl =
+          club?.apiUrl ||
+          club?.api_url ||
+          import.meta.env.VITE_API_URL ||
+          'http://localhost:5000';
+        const token = localStorage.getItem('token') || '';
+
+        const respuesta = await fetch(`${apiUrl}/ingresos/verificar`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          body: JSON.stringify({
+            identificador,
+            metodo_acceso: esSoloNumeros ? 'dni' : 'qr',
+          }),
+        });
+
+        const datos = await respuesta.json().catch(() => ({}));
+        setResultado(datos);
+      } catch {
+        setResultado({
+          habilitado: false,
+          status: 'DENEGADO',
+          mensaje: 'Error de conexión con el servidor',
+        });
+      } finally {
+        setCargando(false);
+      }
+    },
+    [codigo, cargando, club?.apiUrl, club?.api_url]
+  );
 
   useEffect(() => {
     if (!resultado) return;
@@ -137,32 +105,41 @@ export default function Ingreso({
 
   useEffect(() => {
     const handleKeyDown = (e) => {
-      if (!permiso.permitido) return;
+      if (e.ctrlKey || e.altKey || e.metaKey) return;
+
       if (resultado) {
-        if (e.key === 'Escape') limpiar();
+        if (e.key === 'Escape' || e.key === 'Enter') {
+          e.preventDefault();
+          limpiar();
+        }
         return;
       }
-      if (/^[0-9]$/.test(e.key)) {
-        e.preventDefault();
-        agregarNumero(e.key);
-      } else if (e.key === 'Backspace') {
+
+      if (e.key === 'Backspace') {
         e.preventDefault();
         borrar();
-      } else if (e.key === 'Enter' && dni.length >= 7) {
+      } else if (e.key === 'Enter') {
         e.preventDefault();
         verificar();
       } else if (e.key === 'Escape') {
         limpiar();
+      } else if (e.key.length === 1 && /^[a-zA-Z0-9:_-]$/.test(e.key)) {
+        // Soporta tanto teclado numérico (DNI) como lectores USB de códigos QR
+        e.preventDefault();
+        agregarCaracter(e.key);
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [permiso.permitido, resultado, dni.length, agregarNumero, borrar, verificar, limpiar]);
+  }, [resultado, agregarCaracter, borrar, verificar, limpiar]);
 
   function getClaseResultado() {
     if (!resultado) return '';
     if (resultado.error || !resultado.habilitado) return styles.denegado;
+    if (resultado.advertencia || resultado.status === 'ADVERTENCIA') {
+      return styles.advertencia;
+    }
     return styles.permitido;
   }
 
@@ -192,26 +169,10 @@ export default function Ingreso({
         <span className={styles.planBadge}>{permiso.etiqueta}</span>
       </div>
 
-      {!permiso.permitido ? (
-        <div className={styles.avisoPlan} role="status">
-          <p className={styles.avisoTexto}>
-            El puesto de ingreso requiere habilitar esta función en el{' '}
-            <strong>{permiso.etiqueta}</strong>.
-          </p>
-          {typeof onSolicitarUpgrade === 'function' && (
-            <button
-              type="button"
-              className={styles.btnUpgrade}
-              onClick={() => onSolicitarUpgrade(permiso.codigo, 'ingreso')}
-            >
-              Mejorar plan
-            </button>
-          )}
-        </div>
-      ) : !resultado ? (
+      {!resultado ? (
         <div className={styles.contenedorPad}>
           <div className={styles.display} aria-live="polite">
-            {dni || 'Ingresá tu DNI'}
+            {codigo || 'DNI o escaneá QR'}
           </div>
 
           <div className={styles.pad}>
@@ -220,7 +181,7 @@ export default function Ingreso({
                 key={num}
                 type="button"
                 className={styles.tecla}
-                onClick={() => agregarNumero(num)}
+                onClick={() => agregarCaracter(String(num))}
                 disabled={cargando}
               >
                 {num}
@@ -230,7 +191,7 @@ export default function Ingreso({
               type="button"
               className={styles.teclaBorrar}
               onClick={borrar}
-              disabled={cargando || dni.length === 0}
+              disabled={cargando || codigo.length === 0}
               aria-label="Borrar último dígito"
             >
               ⌫
@@ -238,7 +199,7 @@ export default function Ingreso({
             <button
               type="button"
               className={styles.tecla}
-              onClick={() => agregarNumero(0)}
+              onClick={() => agregarCaracter('0')}
               disabled={cargando}
             >
               0
@@ -246,24 +207,33 @@ export default function Ingreso({
             <button
               type="button"
               className={styles.teclaVerificar}
-              onClick={verificar}
-              disabled={cargando || dni.length < 7}
+              onClick={() => verificar()}
+              disabled={cargando || codigo.length < 3}
             >
               {cargando ? '...' : 'OK'}
             </button>
           </div>
         </div>
       ) : (
-        <div className={`${styles.resultado} ${getClaseResultado()}`} role="status">
+        <div
+          className={`${styles.resultado} ${getClaseResultado()}`}
+          role="status"
+          onClick={limpiar}
+        >
           <div className={styles.icono} aria-hidden="true">
             {resultado.habilitado ? '✓' : '✕'}
           </div>
           <div className={styles.mensajeGrande}>
-            {resultado.socio ? resultado.socio.nombre_apellido : 'Atención'}
+            {resultado.socio ? resultado.socio.nombre_apellido : 'Acceso Denegado'}
           </div>
           <div className={styles.mensajeChico}>
             {resultado.mensaje || resultado.error}
           </div>
+          {resultado.socio?.categoria && (
+            <div style={{ marginTop: '8px', fontSize: '0.9rem', opacity: 0.9 }}>
+              {resultado.socio.disciplina} · {resultado.socio.categoria}
+            </div>
+          )}
         </div>
       )}
     </div>
